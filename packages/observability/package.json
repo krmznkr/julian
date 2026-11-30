@@ -13,8 +13,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@sentry/browser": "11.15.0",
-    "posthog-js": "1.453.0"
+    "@sentry/browser": "11.19.0",
+    "posthog-js": "1.455.4"
   },
   "devDependencies": {
     "@julian/config": "workspace:*",
