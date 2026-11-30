@@ -32,13 +32,13 @@
   },
   "devDependencies": {
     "@effect/language-service": "0.87.5",
-    "@j178/prek": "0.5.11",
-    "@types/node": "26.6.6",
+    "@j178/prek": "0.5.12",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "4.1.12",
     "eslint-plugin-functional": "10.0.1",
-    "fallow": "3.45.0",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
+    "fallow": "3.49.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "turbo": "2.11.13",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
