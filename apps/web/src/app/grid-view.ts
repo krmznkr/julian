@@ -1,6 +1,6 @@
 import {
-  NEXT_YEAR_PREVIEW_MONTHS,
   buildMonthSegments,
+  columnMonth,
   isWeekend,
   toDateInputValue,
   type MonthSegments,
@@ -17,23 +17,21 @@ const DAYS_IN_GRID = 31;
 const MONTH_HEADER_HEIGHT = "32px";
 const LEGEND_HEIGHT = "20px";
 
-// A month column: the year's twelve, then the next year's preview months.
+// A month column: the year's twelve, then the following years' months as they load.
 // `column` is the position in the grid, so 12 is the following January.
 type GridMonth = MonthSegments & { readonly year: number; readonly column: number };
 
-const gridMonths = (model: Model): readonly GridMonth[] => {
+// Segments for the mounted columns only: each year they touch is laid out once,
+// however many years have loaded.
+const gridMonths = (model: Model, columns: readonly number[]): readonly GridMonth[] => {
   const events = visibleEvents(model);
-  const own = buildMonthSegments(events, model.year).map((month) => ({
-    ...month,
-    year: model.year,
-    column: month.month,
-  }));
-  // Printing keeps to one year on one page.
-  if (model.printing) return own;
-  const preview = buildMonthSegments(events, model.year + 1)
-    .slice(0, NEXT_YEAR_PREVIEW_MONTHS)
-    .map((month) => ({ ...month, year: model.year + 1, column: 12 + month.month }));
-  return [...own, ...preview];
+  const years = [...new Set(columns.map((column) => columnMonth(model.year, column).year))];
+  const segments = new Map(years.map((year) => [year, buildMonthSegments(events, year)]));
+  return columns.flatMap((column) => {
+    const { year, month } = columnMonth(model.year, column);
+    const segmented = segments.get(year)?.[month];
+    return segmented ? [{ ...segmented, year, column }] : [];
+  });
 };
 
 const templateColumns = (lanes: number) => `repeat(${Math.max(1, lanes)}, minmax(0, 1fr))`;
@@ -215,14 +213,19 @@ const gutterRow = (model: Model, day: number, h: Builder) => {
 };
 
 export const gridView = (model: Model, h: Builder) => {
-  const months = gridMonths(model);
-  const lastColumn = months.length - 1;
+  // Printing keeps to one year on one page.
+  const lastColumn = (model.printing ? 12 : model.columns) - 1;
   const activeMonth = Number(model.date.slice(5, 7)) - 1;
-  const first = model.printing ? 0 : Math.min(model.firstMonth, activeMonth);
-  const last = model.printing
-    ? lastColumn
-    : Math.min(lastColumn, Math.max(model.lastMonth, activeMonth));
-  const visible = months.slice(first, last + 1);
+  const first = model.printing ? 0 : Math.min(model.firstMonth, lastColumn);
+  const last = model.printing ? lastColumn : Math.min(lastColumn, model.lastMonth);
+  // The scrolled-to months, and the focused month wherever it is, since the
+  // grid's active descendant must exist. Scrolling far right keeps no trail.
+  const visible = gridMonths(
+    model,
+    Array.from({ length: lastColumn + 1 }, (_, column) => column).filter(
+      (column) => (column >= first && column <= last) || column === activeMonth,
+    ),
+  );
   const todayMonth = Number(model.today.slice(5, 7)) - 1;
   const isCurrentMonth = (month: GridMonth) =>
     model.today.startsWith(`${month.year}-`) && month.month === todayMonth;
@@ -233,6 +236,14 @@ export const gridView = (model: Model, h: Builder) => {
       .class("shrink-0")
       .style({ width: `calc(${count} * var(--month-col-width) + ${(count - 1) * 4}px)` })
       .attr("aria-hidden", "true");
+  // Mounted months, with spacers holding the width of the unmounted ones around them.
+  const columns = (key: string, cell: (month: GridMonth) => Content) => [
+    ...visible.flatMap((month, index) => [
+      spacer(month.column - (visible[index - 1]?.column ?? -1) - 1, `${key}-gap-${month.column}`),
+      cell(month),
+    ]),
+    spacer(lastColumn - (visible.at(-1)?.column ?? -1), `${key}-after`),
+  ];
   const headerRow = (
     key: string,
     height: string,
@@ -242,12 +253,7 @@ export const gridView = (model: Model, h: Builder) => {
     h.div
       .class(cn("flex min-w-max gap-1", className))
       .style({ height })
-      .children(
-        gutterCell(h),
-        spacer(first, `${key}-before`),
-        visible.map(cell),
-        spacer(lastColumn - last, `${key}-after`),
-      );
+      .children(gutterCell(h), ...columns(key, cell));
   const previewEdge = (month: GridMonth) =>
     isPreview(model, month) && month.month === 0 && "border-l-2 border-l-foreground/40";
 
@@ -353,9 +359,7 @@ export const gridView = (model: Model, h: Builder) => {
                               ),
                             ),
                         ),
-                      spacer(first, "before"),
-                      visible.map((month) => monthColumn(model, month, h)),
-                      spacer(lastColumn - last, "after"),
+                      ...columns("body", (month) => monthColumn(model, month, h)),
                     ),
                   ),
               ),

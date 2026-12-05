@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import { gridScroll, keyMessage, linkMessage } from "./subscriptions";
+import { gridScroll, keyMessage, linkMessage, timelineScroll } from "./subscriptions";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -125,9 +125,10 @@ describe("gridScroll", () => {
     );
   });
 
-  it("clamps to the year and its preview months, and falls back to the default column width", () => {
+  it("reaches past the loaded months, and falls back to the default column width", () => {
     expect(scrollGrid(0, 600)).toMatchObject({ first: 0, last: 5 });
-    expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 14 });
+    // Update clamps to the loaded columns and loads more once this passes them.
+    expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 21 });
   });
 
   it("ignores scrolling anywhere but the year grid", () => {
@@ -136,6 +137,32 @@ describe("gridScroll", () => {
       Option.none(),
     );
     expect(fire(document, new Event("scroll"), gridScroll)).toEqual(Option.none());
+  });
+});
+
+describe("timelineScroll", () => {
+  const scrollTimeline = (scrollLeft: number, clientWidth: number, scrollWidth: number) => {
+    const root = mount(`<div data-timeline-root></div>`).firstElementChild as HTMLElement;
+    Object.defineProperty(root, "scrollLeft", { value: scrollLeft });
+    Object.defineProperty(root, "clientWidth", { value: clientWidth });
+    Object.defineProperty(root, "scrollWidth", { value: scrollWidth });
+    return Option.getOrUndefined(fire(root, new Event("scroll"), timelineScroll));
+  };
+
+  it("reports whether the timeline is within a screen of its end", () => {
+    expect(scrollTimeline(0, 1000, 5000)).toMatchObject({ nearEnd: false });
+    expect(scrollTimeline(2999, 1000, 5000)).toMatchObject({ nearEnd: false });
+    expect(scrollTimeline(3000, 1000, 5000)).toMatchObject({
+      _tag: "ScrolledTimeline",
+      nearEnd: true,
+    });
+    expect(scrollTimeline(4000, 1000, 5000)).toMatchObject({ nearEnd: true });
+  });
+
+  it("ignores scrolling anywhere but the timeline", () => {
+    const root = mount(`<div data-year-grid-root></div>`).firstElementChild as HTMLElement;
+    Object.defineProperty(root, "scrollWidth", { value: 100 });
+    expect(fire(root, new Event("scroll"), timelineScroll)).toEqual(Option.none());
   });
 });
 

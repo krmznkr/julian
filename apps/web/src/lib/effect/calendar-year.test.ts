@@ -107,4 +107,32 @@ describe("loadCalendarYear", () => {
       expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 3, 1));
     }),
   );
+  it.effect("loads a later span of months when the grid scrolls on", () =>
+    Effect.gen(function* () {
+      const env = yield* withEnv({
+        storage: validToken,
+        responses: [
+          TestEnv.jsonResponse({ items: [{ id: "cal", summary: "Cal" }] }),
+          TestEnv.jsonResponse({ items: [] }),
+          TestEnv.jsonResponse({ items: [{ id: "list", title: "List" }] }),
+          TestEnv.jsonResponse({
+            items: [
+              { id: "t1", title: "Preview", due: "2027-03-31T00:00:00Z" },
+              { id: "t2", title: "Spring", due: "2027-04-01T00:00:00Z" },
+              { id: "t3", title: "Summer", due: "2027-09-30T00:00:00Z" },
+              { id: "t4", title: "Autumn", due: "2027-10-01T00:00:00Z" },
+            ],
+          }),
+        ],
+      });
+      const data = yield* loadCalendarYear(2026, { from: 15, to: 21 }).pipe(
+        Effect.provide(env.layer),
+      );
+      expect(data.events.map((event) => event.title)).toEqual(["Spring", "Summer"]);
+      const requests = yield* Ref.get(env.fetch.requests);
+      const events = new URL(requests.find((request) => request.url.includes("/events"))!.url);
+      expect(new Date(events.searchParams.get("timeMin")!)).toEqual(new Date(2027, 3, 1));
+      expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 9, 1));
+    }),
+  );
 });

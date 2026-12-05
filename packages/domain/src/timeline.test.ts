@@ -122,6 +122,27 @@ describe("buildTimelineRows", () => {
     expect(row?.bars[1]).toMatchObject({ startIndex: 363, endIndex: 364, continuesAfter: true });
   });
 
+  it("runs on past December once later months have loaded", () => {
+    const [row] = buildTimelineRows(
+      [
+        event({ id: "out", start: "2026-12-30", end: "2027-01-04" }),
+        event({ id: "after", start: "2027-01-01", end: "2027-01-02" }),
+        event({ id: "later", start: "2027-03-30", end: "2027-04-03" }),
+      ],
+      ["cal-1"],
+      2026,
+      () => 0,
+      new Date(2027, 3, 1),
+    );
+    expect(row?.bars.map((bar) => [bar.event.id, bar.startIndex, bar.endIndex])).toEqual([
+      ["out", 363, 367],
+      ["after", 365, 365],
+      ["later", 453, 454],
+    ]);
+    expect(row?.bars[0]?.continuesAfter).toBe(false);
+    expect(row?.bars[2]?.continuesAfter).toBe(true);
+  });
+
   it("draws spans only: all-day events and timed events across days", () => {
     const at = (y: number, m: number, d: number, h: number, min = 0) =>
       new Date(y, m, d, h, min).toISOString();

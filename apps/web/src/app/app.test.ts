@@ -183,6 +183,91 @@ describe("application lifecycle", () => {
     expect(firstArgs(second)).toMatchObject({ id: second.model.loadId });
     expect(second.model.loadId).toBe(firstLoad.model.loadId + 1);
   });
+  it("loads more months as scrolling reaches the last loaded column", () => {
+    // Not yet near the end: nothing to load.
+    expect(names(update(seed, Message.ScrolledGrid({ first: 4, last: 9 })))).toBeUndefined();
+    const reached = update(seed, Message.ScrolledGrid({ first: 10, last: 14 }));
+    expect(reached.model.extending).toBe("loading");
+    expect(names(reached)).toEqual(["julian/ExtendYear"]);
+    expect(firstArgs(reached)).toEqual({ year: 2026, id: 1, demo: true, from: 15, to: 21 });
+    // One span at a time.
+    expect(
+      names(update(reached.model, Message.ScrolledGrid({ first: 11, last: 16 }))),
+    ).toBeUndefined();
+
+    const known = seed.events[0]!;
+    const later = { ...known, id: "later", start: "2027-06-02", end: "2027-06-03" };
+    const extended = update(
+      { ...reached.model, lastMonth: 16 },
+      Message.SucceededExtend({
+        id: 1,
+        year: 2026,
+        from: 15,
+        to: 21,
+        events: [known, later],
+        failures: [{ source: "tasks", message: "Offline" }],
+      }),
+    );
+    expect(extended.model.columns).toBe(21);
+    expect(extended.model.events.filter((event) => event.id === known.id)).toHaveLength(1);
+    expect(extended.model.events).toContainEqual(later);
+    expect(extended.model.failures).toEqual([{ source: "tasks", message: "Offline" }]);
+    // Still idle and short of the new end: no chained load.
+    expect(extended.model.extending).toBe("idle");
+    expect(names(extended)).toBeUndefined();
+  });
+  it("drops stale spans and stops retrying a failed one until the next load", () => {
+    const reached = update(seed, Message.ScrolledGrid({ first: 10, last: 14 })).model;
+    const span = { id: 1, year: 2026, from: 15, to: 21, events: [], failures: [] };
+    expect(update(reached, Message.SucceededExtend({ ...span, id: 0 })).model).toBe(reached);
+    expect(update(reached, Message.SucceededExtend({ ...span, year: 2027 })).model).toBe(reached);
+    expect(update(reached, Message.SucceededExtend({ ...span, from: 12 })).model).toBe(reached);
+    const failed = update(
+      reached,
+      Message.FailedExtend({ id: 1, year: 2026, from: 15, error: "Offline" }),
+    ).model;
+    expect(failed.extending).toBe("failed");
+    expect(failed.error).toContain("Offline");
+    expect(names(update(failed, Message.ScrolledGrid({ first: 11, last: 15 })))).toBeUndefined();
+    // A refresh reloads every column scrolled through and may extend again.
+    const refreshed = action({ ...failed, columns: 21 }, "refresh");
+    expect(refreshed.model.extending).toBe("idle");
+    expect(firstArgs(refreshed)).toMatchObject({ year: 2026, columns: 21 });
+  });
+  it("extends the timeline near its end and starts a new year from its own months", () => {
+    const timeline = { ...seed, mode: "timeline" as const };
+    const near = Message.ScrolledTimeline({ nearEnd: true });
+    expect(names(update(timeline, near))).toEqual(["julian/ExtendYear"]);
+    expect(names(update(timeline, Message.ScrolledTimeline({ nearEnd: false })))).toBeUndefined();
+    expect(names(update({ ...timeline, printing: true }, near))).toBeUndefined();
+    // Parked at the edge through a refresh (or Retry), the finished load extends it.
+    const refreshing = update({ ...timeline, loading: true }, near);
+    expect(names(refreshing)).toBeUndefined();
+    const reloading = action(refreshing.model, "refresh").model;
+    const reloaded = update(
+      reloading,
+      Message.SucceededLoad({
+        id: reloading.loadId,
+        year: 2026,
+        ...demo,
+        selectedCalendarIds: seed.selectedCalendarIds,
+        failures: [],
+      }),
+    );
+    expect(names(reloaded)).toEqual(["julian/ExtendYear"]);
+    const moved = update({ ...seed, columns: 33 }, Message.ClickedDate({ date: "2028-02-01" }));
+    expect(moved.model.year).toBe(2028);
+    expect(moved.model.columns).toBe(15);
+    expect(
+      args(
+        moved.commands?.find((command) => "name" in command && command.name === "julian/LoadYear"),
+      ),
+    ).toMatchObject({ columns: 15 });
+  });
+  it("stops adding months after the last calendar year", () => {
+    const last = { ...seed, year: 2100, date: "2100-12-01", columns: 12 };
+    expect(names(update(last, Message.ScrolledGrid({ first: 9, last: 14 })))).toBeUndefined();
+  });
   it("follows copied URLs and browser back/forward", () => {
     const changed = update(
       seed,

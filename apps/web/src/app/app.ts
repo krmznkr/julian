@@ -3,12 +3,14 @@ import {
   addDays,
   buildTimelineRows,
   getDefaultWritableCalendar,
+  INITIAL_YEAR_VIEW_COLUMNS,
+  maxYearViewColumns,
   moveAllDayDates,
-  NEXT_YEAR_PREVIEW_MONTHS,
   parseDateInput,
   shiftTimelineWindow,
   TIMELINE_ZOOMS,
   toDateInputValue,
+  YEAR_VIEW_EXTEND_COLUMNS,
 } from "@julian/domain";
 import { adjacentTimelineBar, stepZoom, windowStartIndex } from "@/year-view/timeline-layout";
 import {
@@ -24,6 +26,7 @@ import {
   Auth,
   Boot,
   DigitTimeout,
+  ExtendYear,
   LeavePage,
   LoadYear,
   MoveEvent,
@@ -59,6 +62,7 @@ import {
   initialModel,
   isPending,
   selectedEvent,
+  timelineEnd,
   visibleEvents,
   type Dialog,
   type Model,
@@ -69,6 +73,7 @@ import { commandMatches } from "./command-palette";
 type Services =
   | Auth
   | Boot
+  | ExtendYear
   | LeavePage
   | LoadYear
   | MoveEvent
@@ -82,8 +87,6 @@ export type AppCommand = Command.Command<Message | Component.Noop, Services>;
 /** What a transition returns: the next Model and the Commands it issues. */
 export type Result = { readonly model: Model; readonly commands?: ReadonlyArray<AppCommand> };
 
-// The grid's last column: December, then the next year's preview months.
-const LAST_COLUMN = 11 + NEXT_YEAR_PREVIEW_MONTHS;
 const cellFor = (date: string) => ({
   month: Number(date.slice(5, 7)) - 1,
   day: Number(date.slice(8, 10)),
@@ -91,12 +94,52 @@ const cellFor = (date: string) => ({
 // LoadYear runs in switch mode, so a load still in flight is interrupted and
 // stops calling Google for a year nobody is looking at. Its result would be
 // dropped anyway by the id check in SucceededLoad and FailedLoad.
+// It reloads every column already scrolled through, so a refresh keeps them.
 const loadYear = (model: Model, reset = false): Result => ({
-  model: { ...model, loading: true, error: null, loadId: model.loadId + 1 },
+  model: { ...model, loading: true, error: null, loadId: model.loadId + 1, extending: "idle" },
   commands: [
-    LoadYear.make({ year: model.year, id: model.loadId + 1, demo: model.page === "demo", reset }),
+    LoadYear.make({
+      year: model.year,
+      id: model.loadId + 1,
+      demo: model.page === "demo",
+      reset,
+      columns: model.columns,
+    }),
   ],
 });
+// Once the grid or timeline reaches its last loaded month, the next months load
+// and append, so scrolling right never runs out of months.
+const extendYear = (model: Model, reach: number): Result => {
+  const to = Math.min(model.columns + YEAR_VIEW_EXTEND_COLUMNS, maxYearViewColumns(model.year));
+  if (
+    (model.page !== "calendar" && model.page !== "demo") ||
+    model.printing ||
+    !model.hydrated ||
+    model.loading ||
+    model.extending !== "idle" ||
+    reach < model.columns - 1 ||
+    to <= model.columns
+  )
+    return { model };
+  return {
+    model: { ...model, extending: "loading" },
+    commands: [
+      ExtendYear.make({
+        year: model.year,
+        id: model.loadId,
+        demo: model.page === "demo",
+        from: model.columns,
+        to,
+      }),
+    ],
+  };
+};
+// How far right the view reaches: the grid's last scrolled-to column, or the
+// last loaded month while the timeline sits near its edge.
+const reach = (model: Model) =>
+  model.mode === "timeline" && model.timelineNearEnd ? model.columns : model.lastMonth;
+// A new year starts again from its own months and the next year's preview.
+const freshYear = { events: [], hydrated: false, columns: INITIAL_YEAR_VIEW_COLUMNS } as const;
 const navigate = (href: string, replace: boolean): AppCommand => Navigate.make({ href, replace });
 const leave = (href: string): AppCommand => LeavePage.make({ href });
 const dialogFocus: Readonly<Record<Dialog, FocusTarget>> = {
@@ -146,8 +189,8 @@ const navigateTo = (
     digits: "",
     selectedKey: details ? model.selectedKey : null,
     firstMonth: Math.max(0, cell.month - (model.width < 768 ? 1 : 3)),
-    lastMonth: Math.min(LAST_COLUMN, cell.month + (model.width < 768 ? 1 : 3)),
-    ...(changedYear ? { events: [], hydrated: false, selectedKey: null } : {}),
+    lastMonth: cell.month + (model.width < 768 ? 1 : 3),
+    ...(changedYear ? { ...freshYear, selectedKey: null } : {}),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(date), year),
   };
   const pending = changedYear ? loadYear(next) : { model: next, commands: [] };
@@ -177,11 +220,9 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
     href: route.page === "callback" ? "/auth/callback" : href,
     yearInput: String(route.year),
     firstMonth: Math.max(0, cellFor(route.date).month - (model.width < 768 ? 1 : 3)),
-    lastMonth: Math.min(LAST_COLUMN, cellFor(route.date).month + (model.width < 768 ? 1 : 3)),
+    lastMonth: cellFor(route.date).month + (model.width < 768 ? 1 : 3),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(route.date), route.year),
-    ...(changed
-      ? { selectedKey: null, dialog: "none", query: "", events: [], hydrated: false }
-      : {}),
+    ...(changed ? { ...freshYear, selectedKey: null, dialog: "none", query: "" } : {}),
   };
   if (route.page === "callback")
     return {
@@ -446,7 +487,13 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
     if (key === "[" || key === "]")
       return action(model, key === "[" ? "previous-window" : "next-window");
     if (key.startsWith("Arrow") && model.timelineKey) {
-      const rows = buildTimelineRows(visibleEvents(model), model.selectedCalendarIds, model.year);
+      const rows = buildTimelineRows(
+        visibleEvents(model),
+        model.selectedCalendarIds,
+        model.year,
+        undefined,
+        timelineEnd(model),
+      );
       const next = adjacentTimelineBar(
         rows,
         model.timelineKey,
@@ -633,14 +680,60 @@ export const update = (model: Model, message: Message): Result =>
         ? (eventsForDate(next).find((event) => eventKey(event) === model.selectedKey) ??
           eventsForDate(next)[0])
         : undefined;
+      const extended = extendYear(
+        { ...next, selectedKey: selected ? eventKey(selected) : null },
+        reach(model),
+      );
       return {
-        model: { ...next, selectedKey: selected ? eventKey(selected) : null },
-        commands: model.mode === "grid" ? [RevealDate.make({ date: model.date, focus: true })] : [],
+        model: extended.model,
+        commands: [
+          ...(model.mode === "grid" ? [RevealDate.make({ date: model.date, focus: true })] : []),
+          ...(extended.commands ?? []),
+        ],
       };
     },
     FailedLoad: ({ id, year, error }) =>
       id === model.loadId && year === model.year
         ? { model: { ...model, loading: false, hydrated: true, error } }
+        : { model },
+    SucceededExtend: ({ id, year, from, to, events, failures }) => {
+      if (id !== model.loadId || year !== model.year || from !== model.columns) return { model };
+      // Events crossing into the new months were already loaded with the earlier ones.
+      const known = new Set(model.events.map(eventKey));
+      const added = events
+        .filter((event) => !known.has(eventKey(event)))
+        .map((event) => {
+          const pending = model.pending.find(
+            (move) => move.year === year && eventKey(move.before) === eventKey(event),
+          );
+          return pending ? { ...event, start: pending.start, end: pending.end } : event;
+        });
+      const reported = new Set(model.failures.map((failure) => failure.source));
+      return extendYear(
+        {
+          ...model,
+          events: [...model.events, ...added],
+          failures: [
+            ...model.failures,
+            ...failures.filter((failure) => !reported.has(failure.source)),
+          ],
+          columns: to,
+          extending: "idle",
+        },
+        reach(model),
+      );
+    },
+    // A failed span stays off until the next load, so scrolling does not retry it in a loop.
+    FailedExtend: ({ id, year, from, error }) =>
+      id === model.loadId && year === model.year && from === model.columns
+        ? {
+            model: {
+              ...model,
+              extending: "failed" as const,
+              // The error toast shows it and offers Retry, which reloads every month.
+              error: `More months failed to load: ${error}`,
+            },
+          }
         : { model },
     SubmittedCommand: () => {
       const match = commandMatches(model)[0];
@@ -799,12 +892,18 @@ export const update = (model: Model, message: Message): Result =>
       width >= 768 && model.dialog === "calendars"
         ? overlay({ ...model, width }, "none")
         : { model: { ...model, width } },
-    ScrolledGrid: ({ first, last }) => ({
-      model:
+    ScrolledTimeline: ({ nearEnd }) => {
+      const next =
+        nearEnd === model.timelineNearEnd ? model : { ...model, timelineNearEnd: nearEnd };
+      return nearEnd ? extendYear(next, next.columns) : { model: next };
+    },
+    ScrolledGrid: ({ first, last }) =>
+      extendYear(
         first === model.firstMonth && last === model.lastMonth
           ? model
           : { ...model, firstMonth: first, lastMonth: last },
-    }),
+        last,
+      ),
     ChangedPrint: ({ printing }) => ({ model: { ...model, printing } }),
     ChangedSystemTheme: () =>
       model.theme === "system"

@@ -1,7 +1,6 @@
 import { Effect, Option, Stream } from "effect";
 import { Subscription } from "effect/ui";
 import { HtmlSubscription } from "effect/ui/html";
-import { NEXT_YEAR_PREVIEW_MONTHS } from "@julian/domain";
 import { Message } from "./model";
 import { appHref } from "./routing";
 import { PageEvents, type PageEventTarget } from "./services";
@@ -98,12 +97,22 @@ export const gridScroll = (event: Event): Option.Option<Message> => {
   return Option.some(
     Message.ScrolledGrid({
       first,
-      last: Math.min(
-        11 + NEXT_YEAR_PREVIEW_MONTHS,
-        first + Math.ceil(root.clientWidth / (width + 4)) + 2,
-      ),
+      // Unclamped: reaching past the loaded months asks update for more.
+      last: first + Math.ceil(root.clientWidth / (width + 4)) + 2,
     }),
   );
+};
+
+// Within a screen of the timeline's right edge, the next months should load.
+export const timelineScroll = (event: Event): Option.Option<Message> => {
+  const root = event.target;
+  return root instanceof HTMLElement && root.matches("[data-timeline-root]")
+    ? Option.some(
+        Message.ScrolledTimeline({
+          nearEnd: root.scrollWidth - root.scrollLeft - root.clientWidth <= root.clientWidth,
+        }),
+      )
+    : Option.none();
 };
 
 // Primary clicks on same-window links stay in the app, as the browser would
@@ -158,6 +167,10 @@ export const subscriptions = () => [
     ),
   ),
   Subscription.make("scrolling", page("document", "scroll", gridScroll, { capture: true })),
+  Subscription.make(
+    "timeline-scrolling",
+    page("document", "scroll", timelineScroll, { capture: true }),
+  ),
   Subscription.make(
     "before-print",
     page("window", "beforeprint", always(Message.ChangedPrint({ printing: true }))),

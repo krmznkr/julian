@@ -18,7 +18,7 @@ export type TimelineBar = {
   readonly lane: number;
   /** The event starts before this year. */
   readonly continuesBefore: boolean;
-  /** The event ends after this year. */
+  /** The event ends after the timeline does: the year, or the months loaded after it. */
   readonly continuesAfter: boolean;
 };
 
@@ -66,13 +66,12 @@ export function isTimelineEvent(event: CalendarEvent): boolean {
   );
 }
 
-function toBar(event: CalendarEvent, year: number): UnplacedBar | null {
+function toBar(event: CalendarEvent, year: number, yearEnd: Date): UnplacedBar | null {
   const bounds = getEventBounds(event);
   if (!bounds) return null;
   const { start, lastOccupiedDate: lastDay } = bounds;
 
   const yearStart = startOfYear(year);
-  const yearEnd = startOfNextYear(year);
   const clippedStart = clampDate(start, yearStart, yearEnd);
   const clippedLast = clampDate(lastDay, yearStart, new Date(yearEnd.getTime() - 1));
   if (lastDay < yearStart || start >= yearEnd) return null;
@@ -126,19 +125,22 @@ function packLanes(
  * dropped; calendars without events still get an empty row.
  * `reserveDays` is how many days an event should block in its lane, when that
  * is more than it lasts (room for a title drawn past a short bar).
+ * `end` is where the timeline stops: the next January, or later once more
+ * months have loaded. Day indexes still count from January 1 of `year`.
  */
 export function buildTimelineRows(
   events: ReadonlyArray<CalendarEvent>,
   calendarIds: ReadonlyArray<string>,
   year: number,
   reserveDays: (event: CalendarEvent) => number = () => 0,
+  end: Date = startOfNextYear(year),
 ): TimelineRow[] {
   return calendarIds.map((calendarId) => ({
     calendarId,
     ...packLanes(
       events
         .filter((event) => event.calendarId === calendarId && isTimelineEvent(event))
-        .map((event) => toBar(event, year))
+        .map((event) => toBar(event, year, end))
         .filter((bar): bar is UnplacedBar => bar !== null),
       (bar) => reserveDays(bar.event),
     ),

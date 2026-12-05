@@ -3,14 +3,15 @@ import { Effect } from "effect";
 import { resolveSelectedCalendarIds } from "@/lib/calendar-selection";
 import type { AppError, GoogleApiFailure } from "@julian/google/errors";
 import {
-  endOfYearView,
-  startOfYear,
+  INITIAL_YEAR_VIEW_COLUMNS,
+  startOfColumn,
   toDateInputValue,
   toUtcDateOnly,
   TASKS_CALENDAR_COLOR,
   TASKS_CALENDAR_ID,
   type CalendarEvent,
   type CalendarSummary,
+  type ColumnSpan,
 } from "@julian/domain";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
 import { GoogleTasks, type GoogleTasksShape } from "@julian/google/google-tasks";
@@ -57,7 +58,14 @@ const tasksCalendar: CalendarSummary = {
   accessRole: "reader",
 };
 
-export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (year: number) {
+const INITIAL_COLUMNS: ColumnSpan = { from: 0, to: INITIAL_YEAR_VIEW_COLUMNS };
+
+// Loads `columns` of the year view: by default the year and the next year's
+// first months, which the grid shows after December. Scrolling on loads later spans.
+export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
+  year: number,
+  columns: ColumnSpan = INITIAL_COLUMNS,
+) {
   const config = yield* AppConfig;
   const calendarApi = yield* GoogleCalendarApi;
   const tasksApi = yield* GoogleTasks;
@@ -66,9 +74,8 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (year: 
   // this failure stays in the error channel.
   const calendars = yield* calendarApi.listCalendars;
 
-  // The year plus the next year's first months, which the grid shows after December.
-  const startDate = startOfYear(year);
-  const endDate = endOfYearView(year);
+  const startDate = startOfColumn(year, columns.from);
+  const endDate = startOfColumn(year, columns.to);
 
   const perCalendar = yield* Effect.forEach(
     calendars,
@@ -95,7 +102,7 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (year: 
   const taskEvents = yield* optional(
     "tasks",
     { events: [] as ReadonlyArray<CalendarEvent>, failures: [] as YearData["failures"] },
-    loadTaskEvents(tasksApi, year, config.apiConcurrency),
+    loadTaskEvents(tasksApi, startDate, endDate, config.apiConcurrency),
   );
 
   const allCalendars = [...calendars, tasksCalendar];
@@ -117,13 +124,14 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (year: 
 
 const loadTaskEvents = (
   tasksApi: GoogleTasksShape,
-  year: number,
+  startDate: Date,
+  endDate: Date,
   concurrency: number,
 ): Effect.Effect<Pick<YearData, "events" | "failures">, GoogleApiFailure> =>
   Effect.gen(function* () {
     const lists = yield* tasksApi.listTaskLists;
-    const first = `${year}-01-01`;
-    const last = toDateInputValue(endOfYearView(year));
+    const first = toDateInputValue(startDate);
+    const last = toDateInputValue(endDate);
 
     const perList = yield* Effect.forEach(
       lists,

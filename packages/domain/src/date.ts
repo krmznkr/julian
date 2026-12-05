@@ -79,12 +79,37 @@ export function startOfNextYear(year: number) {
   return new Date(year + 1, 0, 1, 0, 0, 0, 0);
 }
 
-/** Months of the following year the year grid shows after December. */
+/** Months of the following year the year grid shows after December before scrolling. */
 export const NEXT_YEAR_PREVIEW_MONTHS = 3;
 
-/** Exclusive end of what a year view loads: its year plus the next year's preview months. */
-export function endOfYearView(year: number) {
-  return new Date(year + 1, NEXT_YEAR_PREVIEW_MONTHS, 1, 0, 0, 0, 0);
+/** Month columns a year view loads first: its twelve months, then the preview months. */
+export const INITIAL_YEAR_VIEW_COLUMNS = 12 + NEXT_YEAR_PREVIEW_MONTHS;
+
+/** Month columns the year grid adds each time scrolling reaches its end. */
+export const YEAR_VIEW_EXTEND_COLUMNS = 6;
+
+/** The last year the calendar navigates to; the grid stops adding months after it. */
+export const LAST_CALENDAR_YEAR = 2100;
+
+/**
+ * A run of month columns in a year view, counted from January of its year:
+ * column 12 is the following January. `to` is exclusive.
+ */
+export type ColumnSpan = { readonly from: number; readonly to: number };
+
+/** Midnight on the first day of a year view's column. */
+export function startOfColumn(year: number, column: number) {
+  return new Date(year, column, 1, 0, 0, 0, 0);
+}
+
+/** The calendar year and month a year view's column shows. */
+export function columnMonth(year: number, column: number) {
+  return { year: year + Math.floor(column / 12), month: ((column % 12) + 12) % 12 };
+}
+
+/** How many columns a year view can hold before passing `LAST_CALENDAR_YEAR`. */
+export function maxYearViewColumns(year: number) {
+  return Math.max(12, (LAST_CALENDAR_YEAR + 1 - year) * 12);
 }
 
 /** Whether an event occupies any part of the calendar year. */
