@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/krmznkr/julian/compare/v0.8.0...v0.8.1) (2026-12-05)
+
+
+### Chores
+
+* release 0.8.1 ([#139](https://github.com/krmznkr/julian/issues/139)) ([79783d4](https://github.com/krmznkr/julian/commit/79783d44dadb035948cb84b41003277d7ca2994c))
+
 ## [0.8.0](https://github.com/krmznkr/julian/compare/v0.7.2...v0.8.0) (2026-12-05)
 
 
