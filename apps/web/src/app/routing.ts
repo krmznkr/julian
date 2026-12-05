@@ -3,6 +3,13 @@ import { clampCell } from "@/year-view/year-grid-keyboard";
 import { parseDateInput, toDateInputValue } from "@julian/domain";
 import type { Model } from "./model";
 
+// The OAuth callback's query holds the authorization code, which only the
+// callback Effect reads from `location`. It never enters a message.
+export const appHref = (url: URL) =>
+  url.pathname === "/auth/callback"
+    ? `${url.pathname}${url.hash}`
+    : `${url.pathname}${url.search}${url.hash}`;
+
 export const calendarHref = (model: Pick<Model, "page" | "year" | "date" | "mode" | "details">) => {
   const query = new URLSearchParams({
     month: String(Number(model.date.slice(5, 7))),

@@ -21,6 +21,7 @@ import {
   storeSidebarCollapsedPreference,
 } from "@/lib/year-view-preferences";
 import type { Model } from "./model";
+import { appHref } from "./routing";
 
 // oxlint-disable-next-line functional/no-classes -- Effect tagged errors require a class.
 export class CalendarFailure extends Schema.TaggedError<CalendarFailure>()("CalendarFailure", {
@@ -59,7 +60,7 @@ export class CalendarPorts extends Context.Service<CalendarPorts, PortsShape>()(
   "@julian/app/CalendarPorts",
 ) {}
 
-const currentHref = () => `${location.pathname}${location.search}${location.hash}`;
+const currentHref = () => appHref(new URL(location.href));
 
 const safeRead = (key: string, fallback: string) => {
   try {
@@ -185,9 +186,7 @@ export const browserPortsLayer = Layer.effect(
       boot: Effect.sync(() => {
         const theme = safeRead("theme", "system");
         return {
-          // The callback's code stays in the URL for `callback` to read; it
-          // never enters a message or the Model.
-          href: location.pathname === "/auth/callback" ? "/auth/callback" : currentHref(),
+          href: currentHref(),
           today: toDateInputValue(today),
           connected: hasStoredGoogleSession(),
           width: window.innerWidth,

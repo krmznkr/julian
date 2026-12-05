@@ -3,6 +3,7 @@ import { Subscription } from "effect/ui";
 import { HtmlSubscription } from "effect/ui/html";
 import { NEXT_YEAR_PREVIEW_MONTHS } from "@julian/domain";
 import { Message } from "./model";
+import { appHref } from "./routing";
 import { PageEvents, type PageEventTarget } from "./services";
 
 const keys = new Set([
@@ -118,7 +119,7 @@ export const linkMessage = (event: Event): Option.Option<Message> => {
   const internal = url.origin === location.origin;
   return Option.some(
     Message.ClickedLink({
-      href: internal ? `${url.pathname}${url.search}${url.hash}` : link.href,
+      href: internal ? appHref(url) : link.href,
       internal,
     }),
   );
@@ -153,9 +154,7 @@ export const subscriptions = () => [
   Subscription.make(
     "history",
     page("window", "popstate", () =>
-      Option.some(
-        Message.ChangedUrl({ href: `${location.pathname}${location.search}${location.hash}` }),
-      ),
+      Option.some(Message.ChangedUrl({ href: appHref(new URL(location.href)) })),
     ),
   ),
   Subscription.make("scrolling", page("document", "scroll", gridScroll, { capture: true })),

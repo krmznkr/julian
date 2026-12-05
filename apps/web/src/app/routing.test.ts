@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { calendarHref, resolveRoute } from "./routing";
+import { appHref, calendarHref, resolveRoute } from "./routing";
 
 describe("routes", () => {
+  it("drops the OAuth callback query from app URLs but keeps others whole", () => {
+    expect(appHref(new URL("https://j.test/auth/callback?code=secret#main-content"))).toBe(
+      "/auth/callback#main-content",
+    );
+    expect(appHref(new URL("https://j.test/demo/2026?month=3#x"))).toBe("/demo/2026?month=3#x");
+  });
   it.each([
     ["/", false, "demo", 2026, "2026-03-10"],
     ["/", true, "calendar", 2026, "2026-03-10"],
