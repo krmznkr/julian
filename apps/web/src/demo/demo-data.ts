@@ -92,21 +92,21 @@ type AllDaySeed = {
   kind: "all-day";
   calendarId: string;
   title: string;
-  description?: string;
+  description?: string | undefined;
   /** First day, as a `Date`. */
   from: Date;
   /** Inclusive length in days. */
-  days?: number;
+  days?: number | undefined;
 };
 
 type TimedSeed = {
   kind: "timed";
   calendarId: string;
   title: string;
-  description?: string;
+  description?: string | undefined;
   from: Date;
   startHour: number;
-  startMinute?: number;
+  startMinute?: number | undefined;
   /** Hours after the start, including same-day appointments. */
   durationHours: number;
 };

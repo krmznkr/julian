@@ -1,14 +1,6 @@
 import { Option } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  dragOverMessage,
-  dragStartMessage,
-  dropMessage,
-  gridScroll,
-  keyMessage,
-} from "./subscriptions";
-
-const EVENT_DRAG_TYPE = "application/x-julian-event";
+import { gridScroll, keyMessage, linkMessage } from "./subscriptions";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -35,27 +27,6 @@ const key = (target: EventTarget, init: KeyboardEventInit) =>
   Option.getOrUndefined(
     fire(target, new KeyboardEvent("keydown", { bubbles: true, ...init }), keyMessage),
   );
-
-const fakeTransfer = (types: string[]) => {
-  const data = new Map<string, string>();
-  return {
-    types,
-    data,
-    setData: (type: string, value: string) => {
-      data.set(type, value);
-    },
-  };
-};
-
-const dragEvent = (
-  type: string,
-  transfer: ReturnType<typeof fakeTransfer> | undefined,
-  clientY = 0,
-) =>
-  // jsdom has no DragEvent; the handlers read only these fields
-  Object.assign(new MouseEvent(type, { bubbles: true, clientY }), {
-    dataTransfer: transfer,
-  }) as unknown as DragEvent;
 
 describe("keyMessage", () => {
   it("routes grid shortcuts with their modifiers", () => {
@@ -168,99 +139,50 @@ describe("gridScroll", () => {
   });
 });
 
-describe("drag and drop", () => {
-  const grid = () =>
-    mount(
-      `<div data-year-grid-root data-year="2026">
-         <div data-month-column="1">
-           <span id="chip" data-event-key="cal:evt" draggable="true"><b id="label">Trip</b></span>
-           <span id="fixed" data-event-key="cal:task" draggable="false">Task</span>
-         </div>
-       </div>
-       <div id="outside"></div>`,
+describe("linkMessage", () => {
+  // jsdom cannot navigate, so every click is cancelled once it is read.
+  const click = (target: Element, init: MouseEventInit = {}) =>
+    Option.getOrUndefined(
+      fire(
+        target,
+        new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+        (event) => {
+          const message = linkMessage(event);
+          event.preventDefault();
+          return message;
+        },
+      ),
     );
 
-  it("starts a drag from a draggable chip, including from its children", () => {
-    const root = grid();
-    const transfer = fakeTransfer([]);
-    expect(
-      Option.getOrUndefined(
-        fire(root.querySelector("#label")!, dragEvent("dragstart", transfer), dragStartMessage),
-      ),
-    ).toMatchObject({ _tag: "StartedDrag", key: "cal:evt" });
-    expect(transfer.data.get(EVENT_DRAG_TYPE)).toBe("cal:evt");
-  });
-
-  it("does not drag read-only items or plain elements", () => {
-    const root = grid();
-    expect(
-      fire(
-        root.querySelector("#fixed")!,
-        dragEvent("dragstart", fakeTransfer([])),
-        dragStartMessage,
-      ),
-    ).toEqual(Option.none());
-    expect(
-      fire(
-        root.querySelector("#outside")!,
-        dragEvent("dragstart", fakeTransfer([])),
-        dragStartMessage,
-      ),
-    ).toEqual(Option.none());
-  });
-
-  it("accepts a Julian event over the grid only", () => {
-    const root = grid();
-    const column = root.querySelector("[data-month-column]")!;
-    expect(
-      Option.isSome(
-        fire(column, dragEvent("dragover", fakeTransfer([EVENT_DRAG_TYPE])), dragOverMessage),
-      ),
-    ).toBe(true);
-    expect(fire(column, dragEvent("dragover", fakeTransfer(["Files"])), dragOverMessage)).toEqual(
-      Option.none(),
+  it("keeps same-origin links in the app and sends others out", () => {
+    const root = mount(
+      `<a id="demo" href="/demo/2027?month=2#main-content"><b id="label">Demo</b></a>
+       <a id="google" href="https://calendar.google.com/">Google</a>`,
     );
-    expect(
-      fire(
-        root.querySelector("#outside")!,
-        dragEvent("dragover", fakeTransfer([EVENT_DRAG_TYPE])),
-        dragOverMessage,
-      ),
-    ).toEqual(Option.none());
+    expect(click(root.querySelector("#label")!)).toEqual({
+      _tag: "ClickedLink",
+      href: "/demo/2027?month=2#main-content",
+      internal: true,
+    });
+    expect(click(root.querySelector("#google")!)).toEqual({
+      _tag: "ClickedLink",
+      href: "https://calendar.google.com/",
+      internal: false,
+    });
   });
 
-  it("drops on the day under the pointer, 30px per day", () => {
-    const root = grid();
-    const column = root.querySelector<HTMLElement>("[data-month-column]")!;
-    column.getBoundingClientRect = () =>
-      DOMRect.fromRect({ x: 0, y: 100, width: 200, height: 900 });
-    const drop = (clientY: number, types = [EVENT_DRAG_TYPE]) =>
-      Option.getOrUndefined(
-        fire(column, dragEvent("drop", fakeTransfer(types), clientY), dropMessage),
-      );
-    expect(drop(100)).toMatchObject({ _tag: "DroppedEvent", date: "2026-02-01" });
-    expect(drop(100 + 27 * 30 + 5)).toMatchObject({ date: "2026-02-28" });
-    // February 2026 has 28 days; above the column or past its last day is not a date.
-    expect(drop(100 + 28 * 30)).toBeUndefined();
-    expect(drop(90)).toBeUndefined();
-    expect(drop(150, ["Files"])).toBeUndefined();
-  });
-
-  it("ignores drops outside a month column", () => {
-    const root = grid();
-    expect(
-      fire(
-        root.querySelector("#outside")!,
-        dragEvent("drop", fakeTransfer([EVENT_DRAG_TYPE]), 10),
-        dropMessage,
-      ),
-    ).toEqual(Option.none());
-    expect(
-      fire(
-        root.querySelector("[data-month-column]")!,
-        dragEvent("drop", undefined, 10),
-        dropMessage,
-      ),
-    ).toEqual(Option.none());
+  it("leaves modified clicks, other windows, downloads and non-links to the browser", () => {
+    const root = mount(
+      `<a id="plain" href="/2026">Year</a><a id="tab" href="/2026" target="_blank">Tab</a>
+       <a id="file" href="/2026" download>File</a><button id="button">Button</button>`,
+    );
+    expect(click(root.querySelector("#plain")!, { ctrlKey: true })).toBeUndefined();
+    expect(click(root.querySelector("#plain")!, { button: 1 })).toBeUndefined();
+    expect(click(root.querySelector("#tab")!)).toBeUndefined();
+    expect(click(root.querySelector("#file")!)).toBeUndefined();
+    expect(click(root.querySelector("#button")!)).toBeUndefined();
+    const handled = new MouseEvent("click", { bubbles: true, cancelable: true });
+    handled.preventDefault();
+    expect(fire(root.querySelector("#plain")!, handled, linkMessage)).toEqual(Option.none());
   });
 });

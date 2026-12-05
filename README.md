@@ -11,7 +11,7 @@ single landscape page.
 **[Try the live demo](https://julian.krmznkr.com/demo)**: no sign-in, sample
 data, changes stay in your browser.
 
-The frontend uses [Foldkit and Effect](docs/development.md#foldkit-frontend).
+The frontend uses [Effect UI](docs/development.md#effect-ui-frontend), the UI library in `effect`.
 The signed-in calendar and demo share one Model, update function and view.
 
 <picture>
@@ -40,7 +40,7 @@ The signed-in calendar and demo share one Model, update function and view.
 
 | Area              | What to look at                                                                                                                                                                                                                                                        |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Effect end to end | Google services as `Context.Service`s with live and test layers, tagged errors, retry `Schedule`s ([`packages/google`](packages/google)); UI loads run as fibers that cancel in-flight requests ([`commands.ts`](apps/web/src/foldkit/commands.ts)) |
+| Effect end to end | Google services as `Context.Service`s with live and test layers, tagged errors, retry `Schedule`s ([`packages/google`](packages/google)); UI loads run as fibers that cancel in-flight requests ([`commands.ts`](apps/web/src/app/commands.ts)) |
 | Edge Worker       | One Effect pipeline: bot filter, rate limits, OAuth proxy with an origin lock, streamed body cap, `Schema`-validated grants, and a `Redacted` client secret ([`apps/edge`](apps/edge/src))                                                                             |
 | Hexagonal UI      | The year view talks to ports; the live app plugs in Google, the demo plugs in an in-memory store, so the demo runs the real view ([`year-view-ports.ts`](apps/web/src/year-view/year-view-ports.ts))                                                              |
 | Pure domain       | Date math and lane layout with no UI or I/O, tested across five time zones ([`packages/domain`](packages/domain))                                                                                                                                                   |
@@ -75,7 +75,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 
 | Path                     | Purpose                                                   |
 | ------------------------ | --------------------------------------------------------- |
-| `apps/web`               | The calendar app: Vite, Foldkit, Effect |
+| `apps/web`               | The calendar app: Vite, Effect UI, Effect |
 | `apps/marketing`         | Static home, privacy, and terms pages                     |
 | `apps/edge`              | Cloudflare Worker: routing, OAuth proxy, protections      |
 | `apps/e2e`               | Playwright, axe accessibility scans, Lighthouse CI        |

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Ref, Schema } from "effect";
+import { Context, Effect, Layer, Option, Queue, Ref, Schema, Stream } from "effect";
 import { GoogleAuth } from "@julian/google/google-auth";
 import { Navigation } from "@julian/google/navigation";
 import {
@@ -21,6 +21,7 @@ import {
   storeSidebarCollapsedPreference,
 } from "@/lib/year-view-preferences";
 import type { Model } from "./model";
+import { appHref } from "./routing";
 
 // oxlint-disable-next-line functional/no-classes -- Effect tagged errors require a class.
 export class CalendarFailure extends Schema.TaggedError<CalendarFailure>()("CalendarFailure", {
@@ -37,7 +38,7 @@ export type BootInfo = Pick<
   | "density"
   | "platform"
   | "reducedMotion"
-> & { readonly connected: boolean };
+> & { readonly connected: boolean; readonly href: string };
 export type PortsShape = {
   readonly boot: Effect.Effect<BootInfo>;
   readonly source: (demo: boolean) => YearViewDataSource;
@@ -47,13 +48,19 @@ export type PortsShape = {
   readonly callback: Effect.Effect<void, { readonly message: string }>;
   readonly logout: Effect.Effect<void, { readonly message: string }>;
   readonly external: (url: string) => Effect.Effect<void>;
+  /** Writes `href` to history and returns the location it leaves. */
+  readonly navigate: (href: string, replace: boolean) => Effect.Effect<string>;
+  /** Leaves the app for `href` with a full page load. */
+  readonly load: (href: string) => Effect.Effect<void>;
   readonly preference: (key: string, value: string) => Effect.Effect<void>;
   readonly sidebar: (demo: boolean, collapsed: boolean) => Effect.Effect<void>;
 };
 // oxlint-disable-next-line functional/no-classes -- Effect service keys require a class.
 export class CalendarPorts extends Context.Service<CalendarPorts, PortsShape>()(
-  "@julian/foldkit/CalendarPorts",
+  "@julian/app/CalendarPorts",
 ) {}
+
+const currentHref = () => appHref(new URL(location.href));
 
 const safeRead = (key: string, fallback: string) => {
   try {
@@ -179,6 +186,7 @@ export const browserPortsLayer = Layer.effect(
       boot: Effect.sync(() => {
         const theme = safeRead("theme", "system");
         return {
+          href: currentHref(),
           today: toDateInputValue(today),
           connected: hasStoredGoogleSession(),
           width: window.innerWidth,
@@ -214,6 +222,13 @@ export const browserPortsLayer = Layer.effect(
         provideApp(Effect.flatMap(Navigation, (navigation) => navigation.openExternal(url))).pipe(
           Effect.ignore,
         ),
+      navigate: (href, replace) =>
+        Effect.sync(() => {
+          if (replace) history.replaceState({}, "", href);
+          else history.pushState({}, "", href);
+          return currentHref();
+        }),
+      load: (href) => Effect.sync(() => location.assign(href)),
       sidebar: (demo, collapsed) =>
         demo ? Effect.void : Effect.sync(() => storeSidebarCollapsedPreference(collapsed)),
       preference: (key, value) =>
@@ -238,5 +253,48 @@ export const browserPortsLayer = Layer.effect(
           }
         }),
     });
+  }),
+);
+
+export type PageEventTarget = "document" | "window";
+type PageEventsShape = {
+  /**
+   * Streams `type` events from `target`, kept where `map` returns a value.
+   * With `preventDefault`, a kept event's default is cancelled at once, while
+   * the browser still lets it be.
+   */
+  readonly on: <A>(
+    target: PageEventTarget,
+    type: string,
+    map: (event: Event) => Option.Option<A>,
+    options?: { readonly capture?: boolean; readonly preventDefault?: boolean } | undefined,
+  ) => Stream.Stream<A>;
+};
+// oxlint-disable-next-line functional/no-classes -- Effect service keys require a class.
+export class PageEvents extends Context.Service<PageEvents, PageEventsShape>()(
+  "@julian/app/PageEvents",
+) {}
+
+export const pageEventsLayer = Layer.succeed(
+  PageEvents,
+  PageEvents.of({
+    on: (target, type, map, options = {}) =>
+      Stream.callback((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const source = target === "document" ? document : window;
+            const listener = (event: Event) => {
+              const value = map(event);
+              if (Option.isNone(value)) return;
+              if (options.preventDefault) event.preventDefault();
+              Queue.offerUnsafe(queue, value.value);
+            };
+            source.addEventListener(type, listener, { capture: options.capture ?? false });
+            return () =>
+              source.removeEventListener(type, listener, { capture: options.capture ?? false });
+          }),
+          (remove) => Effect.sync(remove),
+        ),
+      ),
   }),
 );

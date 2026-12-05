@@ -1,6 +1,6 @@
 # Architecture
 
-Julian is a browser-rendered Foldkit application served by a Cloudflare Worker.
+Julian is a browser-rendered Effect UI application served by a Cloudflare Worker.
 The browser talks directly to Google Calendar and Google Tasks after
 authentication; the Worker is deliberately small and exists to protect the
 static site and keep the confidential OAuth client secret out of the bundle.
@@ -160,16 +160,17 @@ looking like an empty one. Creating, renaming, and deleting events call the
 Calendar API directly, then update the immutable Model. Google Tasks
 are read-only in Julian.
 
-Moving an all-day event is optimistic: `update` in `foldkit/app.ts` moves it
+Moving an all-day event is optimistic: `update` in `app/app.ts` moves it
 at once, the `MoveEvent` Command PATCHes its dates through
 `YearViewEventApi.moveEvent` as a fiber, and a failed or interrupted write moves it back and shows an alert.
 Moves run independently, so a second drag never cancels the first one's write.
-The grid root handles HTML drag-and-drop for writable all-day chips; `M` in day
+Writable all-day chips are Effect UI drag sources and each month column a drop
+target; `M` in day
 details, or "Move to another day" in the details pane on touch, opens a dialog
 with a date field instead.
 
 Search filters the visible events by title, description and calendar name
-before month segmentation (`visibleEvents` in `foldkit/model.ts`), and the
+before month segmentation (`visibleEvents` in `app/model.ts`), and the
 chips wrap matches in `<mark>`. `/` focuses the field; Escape clears it
 and returns focus to the grid.
 
@@ -179,24 +180,28 @@ rows to fit one A4 landscape page.
 
 ## Frontend composition
 
-`apps/web/src/main.ts` boots one Foldkit application. The runtime renders the
-Schema-defined Model, dispatches typed Messages to the pure update function,
-and runs the returned Commands as scoped Effect fibers. Browser events enter
-through subscriptions, which the runtime releases on disposal. There are no
-React roots, hooks, component libraries or TanStack routes.
+`apps/web/src/main.ts` mounts one Effect UI component (`app/component.ts`) with
+`BrowserHost.mount`. The runtime renders the Schema-defined Model, dispatches
+typed Messages to the pure update function, and runs the returned Commands as
+scoped Effect fibers. Browser events enter through Subscriptions, which the
+runtime releases when the app unmounts. There are no React roots, hooks,
+component libraries or TanStack routes.
 
 | Module | Responsibility |
 | --- | --- |
-| `foldkit/model.ts` | Schema state, Messages and derived event selection |
-| `foldkit/app.ts` | Pure transitions, navigation, edits and optimistic rollback |
-| `foldkit/routing.ts` | URL validation and canonical calendar links |
-| `foldkit/commands.ts` | Loads, writes, OAuth, storage, focus and scrolling |
-| `foldkit/subscriptions.ts` | Keyboard, drag/drop, resize, scroll, media and print events |
-| `foldkit/view.ts`, `grid-view.ts`, `timeline-view.ts`, `dialogs.ts` | Pure HTML rendering |
-| `foldkit/services.ts` | Browser services and the in-memory demo adapter |
+| `app/component.ts` | The `Html.component`, its Layers and the step adapter |
+| `app/model.ts` | Schema state, Messages and derived event selection |
+| `app/app.ts` | Pure transitions, navigation, edits and optimistic rollback |
+| `app/routing.ts` | URL validation and canonical calendar links |
+| `app/commands.ts` | Loads, writes, OAuth, history, storage, focus and scrolling |
+| `app/refs.ts` | Element refs the focus and scroll Commands reach |
+| `app/subscriptions.ts` | Keyboard, link, history, resize, scroll, media and print events |
+| `app/view.ts`, `grid-view.ts`, `timeline-view.ts`, `dialogs.ts` | Pure HTML rendering |
+| `app/services.ts` | Browser services and the in-memory demo adapter |
 
-The Foldkit runtime owns navigation through typed URL-request and URL-change
-Messages. The existing year and month validators preserve `/demo`,
+The app owns navigation: a Subscription turns same-origin link clicks and
+`popstate` into Messages, and the `Navigate` Command writes history and reports
+the new URL back as `ChangedUrl`. The existing year and month validators preserve `/demo`,
 `/demo/{year}`, `/{year}`, month shortcuts and legacy `/year/{year}` links.
 Focus, open day details and the timeline layout round-trip through search
 parameters. Back and forward update the same Model. Marketing links perform
@@ -210,9 +215,9 @@ adapters for signed-in routes and an Effect Ref store for the demo. Google
 requests still use the existing service graph in `lib/effect/runtime.ts`.
 Calendar content stays in the browser; no new server or storage is involved.
 
-`LoadYear` is interruptible per load ID. Starting a load while another is in
-flight (`model.loading`) also sends `LoadYear.Interrupt` for the previous ID, so a superseded
-year stops calling Google. Load IDs and years still reject any completion that
+`LoadYear` runs in Effect UI's `switch` mode: starting a load while another is
+in flight interrupts the earlier run, so a superseded year stops calling
+Google. Load IDs and years still reject any completion that
 arrives late. Partial source failures remain
 visible beside the calendar list. Refreshes merge outstanding optimistic
 moves instead of overwriting them with an older API response.
@@ -229,8 +234,9 @@ displayed year cannot replace the current year's data.
 The year grid remains a focusable application with an active-descendant date.
 Keyboard navigation, typeahead, search, commands and timeline controls dispatch
 Messages. Text inputs retain their own keys, and checkbox controls keep global
-shortcuts available. The modal calendars drawer uses Foldkit's DOM helpers to
-trap focus, isolate the page and restore focus when it closes. Day details
+shortcuts available. The modal calendars drawer is the same `<dialog>`, shown
+with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
+Focus Command restores focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
 
 Month columns are virtualized from the scroll position with the focused month
@@ -254,10 +260,11 @@ stops it, and autoplay respects reduced motion and narrow screens.
 
 ### Privacy at the runtime boundary
 
-Foldkit DevTools and the MCP bridge are disabled. Runtime crash reporting
-forwards only the Error to the existing allowlisted telemetry wrapper. It
-never forwards the Model or Message. OAuth callback codes are read inside the
-callback Effect and are not copied into the Model's URL field.
+Effect UI DevTools and its MCP server are not installed. A root failure shows
+the mount's fallback, and crash reporting forwards only the Error to the
+existing allowlisted telemetry wrapper. It never forwards the Model or Message.
+OAuth callback codes are read inside the callback Effect and are not copied
+into a Message or the Model's URL field.
 
 ## Browser storage
 
@@ -297,7 +304,7 @@ flowchart LR
 into `apps/web/dist`, the Worker's single assets directory. Workers static
 assets serves `home.html` at `/home`, so no second binding or routing table is
 needed, and the client-secret scan covers both sites. The web build produces
-separate chunks for Foldkit, Effect and observability. CI runs type checks, tests, and a build. Each release channel
+separate chunks for Effect (with Effect UI) and observability. CI runs type checks, tests, and a build. Each release channel
 (preview, nightly, stable) builds again with the public OAuth client ID and its
 version metadata, scans the output for a Google client-secret pattern, and only
 then uploads or deploys. Channels, gradual rollout and rollback are described in
@@ -332,16 +339,16 @@ and private source-map upload. GitHub Actions and the smoke tests in
 | OAuth proxy misconfigured | Callback or refresh reports failure             | Restore Worker secret/config             |
 | Mutation fails            | Existing state remains and an error is surfaced | Retry after checking access role/network |
 | Move fails                | Event returns to its old day; alert explains    | Retry after checking access role/network |
-| Render failure            | Foldkit crash view; Sentry gets the error       | Reload                                   |
+| Render failure            | Fallback view; Sentry gets the error            | Reload                                   |
 
 ## Where to change things
 
 | Concern | Path |
 | --- | --- |
-| State and user interactions | `apps/web/src/foldkit/model.ts`, `app.ts` |
-| Loads, writes and browser effects | `apps/web/src/foldkit/commands.ts`, `services.ts` |
-| Routing and keyboard | `apps/web/src/foldkit/routing.ts`, `subscriptions.ts` |
-| Calendar rendering and styles | `apps/web/src/foldkit/*view.ts`, `dialogs.ts`, `src/styles/globals.css` |
+| State and user interactions | `apps/web/src/app/model.ts`, `app.ts` |
+| Loads, writes and browser effects | `apps/web/src/app/commands.ts`, `services.ts` |
+| Routing and keyboard | `apps/web/src/app/routing.ts`, `subscriptions.ts` |
+| Calendar rendering and styles | `apps/web/src/app/*view.ts`, `dialogs.ts`, `src/styles/globals.css` |
 | Pure dates and lane layout | `packages/domain` |
 | Google I/O and OAuth | `packages/google` |
 | Build, assets and deployment | `apps/web/vite.config.ts`, `.github/workflows` |

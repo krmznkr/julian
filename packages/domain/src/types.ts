@@ -1,41 +1,41 @@
 export type CalendarSummary = {
   readonly id: string;
   readonly summary: string;
-  readonly primary?: boolean;
-  readonly backgroundColor?: string | null;
-  readonly foregroundColor?: string | null;
-  readonly accessRole?: string | null;
+  readonly primary?: boolean | undefined;
+  readonly backgroundColor?: string | null | undefined;
+  readonly foregroundColor?: string | null | undefined;
+  readonly accessRole?: string | null | undefined;
 };
 
 export type CalendarEvent = {
   readonly id: string;
   readonly title: string;
-  readonly description?: string | null;
+  readonly description?: string | null | undefined;
   readonly start: string;
   readonly end: string;
   readonly allDay: boolean;
   readonly isTimed: boolean;
   readonly calendarId: string;
-  readonly calendarColor?: string | null;
-  readonly calendarSummary?: string | null;
-  readonly htmlLink?: string | null;
-  readonly recurringEventId?: string | null;
+  readonly calendarColor?: string | null | undefined;
+  readonly calendarSummary?: string | null | undefined;
+  readonly htmlLink?: string | null | undefined;
+  readonly recurringEventId?: string | null | undefined;
 };
 
 export type EventSegment = {
   /** Classification of the whole event, including clipped month/year tails. */
-  readonly isMultiDay?: boolean;
+  readonly isMultiDay?: boolean | undefined;
   readonly id: string;
   readonly title: string;
   readonly startDay: number;
   readonly endDay: number;
   readonly lane: number;
-  readonly calendarColor?: string | null;
+  readonly calendarColor?: string | null | undefined;
   readonly calendarId: string;
   readonly allDay: boolean;
   readonly isTimed: boolean;
-  readonly isFirstSegment?: boolean;
-  readonly isLastSegment?: boolean;
+  readonly isFirstSegment?: boolean | undefined;
+  readonly isLastSegment?: boolean | undefined;
 };
 
 export type MonthSegments = {

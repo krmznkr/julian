@@ -24,9 +24,9 @@ export default defineConfig({
         "**/*.d.ts",
         "**/node_modules/**",
         "src/test/**",
-        // Entry point: mounts the Foldkit program into #root; exercised only by the e2e suite.
+        // Entry point: mounts the app into #root; exercised only by the e2e suite.
         "src/main.ts",
-        "src/foldkit/entry.ts",
+        "src/app/entry.ts",
       ],
       // Set just under the current numbers so a drop fails the build. They were
       // previously below actual coverage, which made the gate unable to detect

@@ -30,7 +30,7 @@ These are defaults, not laws. The maintainer's instructions in a task win.
 
 | Path                     | What lives there                                               |
 | ------------------------ | -------------------------------------------------------------- |
-| `apps/web`               | The calendar app: one Foldkit program on Vite and Effect       |
+| `apps/web`               | The calendar app: one Effect UI component on Vite              |
 | `apps/marketing`         | Static home, privacy and terms pages, prerendered to HTML      |
 | `apps/edge`              | Cloudflare Worker: assets, OAuth proxy, rate limits, headers   |
 | `apps/e2e`               | Playwright, axe and Lighthouse against the production build    |
@@ -85,17 +85,18 @@ handling or layout. Say which checks you ran and which you skipped.
 
 ## Code conventions
 
-- **Foldkit for the app.** `apps/web/src/foldkit` holds one program: a Schema
-  Model and typed Messages (`model.ts`), a pure update (`app.ts`), pure HTML
-  views, side effects as Commands (`commands.ts`), browser events as
-  subscriptions (`subscriptions.ts`) and per-element DOM work as scoped Mount
-  effects (`dialogs.ts`). The module map is in
-  `docs/architecture.md`, under "Frontend composition".
+- **Effect UI for the app.** `apps/web/src/app` holds one `Html.component`
+  (`component.ts`): a Schema Model and `UiSchema.TaggedEnum` Messages
+  (`model.ts`), pure transitions (`app.ts`), pure HTML views, side effects as
+  Commands (`commands.ts`), browser events as Subscriptions
+  (`subscriptions.ts`) and per-element DOM work as Mounts (`dialogs.ts`).
+  Focus and scroll Commands start from element refs (`refs.ts`). The
+  Effect UI guides ship in `node_modules/effect/ai-docs/src/90_ui`. The module
+  map is in `docs/architecture.md`, under "Frontend composition".
 - **Effect for I/O and concurrency.** Services are `Context.Service`s with live
   and test layers; failures are tagged errors. Commands run as scoped fibers.
-  `LoadYear` is interruptible per load ID: a load started while another is
-  in flight (`model.loading`) interrupts it, and load IDs and years still
-  reject stale completions.
+  `LoadYear` runs in `switch` mode: a newer load interrupts the one in
+  flight, and load IDs and years still reject stale completions.
 - **Functional core.** oxlint enforces `functional/no-let`,
   `no-loop-statements`, `no-classes` and `immutable-data` in source files.
   Classes are allowed only where Effect requires them (tagged errors and

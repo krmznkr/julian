@@ -1,0 +1,210 @@
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
+import { buildDemoYear } from "@/demo/demo-data";
+import { JulianNoDeps } from "./component";
+import { MoveEvent } from "./commands";
+import { AnchorDayPanel, KeepFocusInside } from "./dialogs";
+import { EVENT_DRAG_TYPE } from "./event-chip";
+import { Message, eventKey, initialModel, type Model } from "./model";
+
+const demo = buildDemoYear(2026, new Date(2026, 2, 10));
+const seed: Model = {
+  ...initialModel("/2026"),
+  ...demo,
+  page: "calendar",
+  year: 2026,
+  today: "2026-03-10",
+  date: "2026-03-10",
+  yearInput: "2026",
+  loading: false,
+  hydrated: true,
+  selectedCalendarIds: demo.calendars.map((calendar) => calendar.id),
+};
+const { role } = HtmlLocator;
+const { attr, tag, text } = Locator;
+
+// A Scene renders the real view from a given Model, with nothing running.
+const scene = (model: Model) =>
+  Effect.map(HtmlScene.make(JulianNoDeps, {}), (steps) => steps.given(model));
+
+describe("view", () => {
+  it.effect("a connected calendar offers Disconnect and reports sync failures", () =>
+    Effect.gen(function* () {
+      (yield* scene({
+        ...seed,
+        failures: [{ source: "Work", message: "Forbidden" }],
+        error: "Could not reach Google.",
+      }))
+        .expect(role("button", { name: "Disconnect Google Calendar" }))
+        .toExist()
+        .expect(text("Work: Forbidden"))
+        .toExist()
+        .expect(text("Could not load Work"))
+        .toExist()
+        .expect(role("alert"))
+        .toHaveText(/Could not reach Google/)
+        .expect(role("button", { name: "Dismiss" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("loading states show the calendar skeleton and the refresh notice", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, calendars: [], events: [], loading: true, hydrated: false }))
+        .expect(text("Loading calendars..."))
+        .toExist()
+        .expect(text("Loading calendar..."))
+        .toExist();
+      (yield* scene({ ...seed, loading: true }))
+        .expect(text("Loading events..."))
+        .toExist()
+        .expect(text("Loading"))
+        .toExist();
+      (yield* scene({ ...seed, calendars: [], selectedCalendarIds: [], events: [] }))
+        .expect(text("Connect Google Calendar to see your calendars and events."))
+        .toExist();
+      (yield* scene({ ...seed, query: "nothing matches this" }))
+        .expect(text("No events found"))
+        .toExist()
+        .expect(text("0 matching events"))
+        .toExist();
+    }),
+  );
+
+  it.effect("dialogs render like the shadcn dialogs they replace", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, dialog: "help" }))
+        .expectMount(KeepFocusInside())
+        .expect(role("heading", { name: "Keyboard shortcuts" }))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "settings" }))
+        .expectMount(KeepFocusInside())
+        .expect(attr("id", "font-size"))
+        .toExist()
+        .expect(role("button", { name: "Switch to light theme" }))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "commands", commandQuery: "zzz" }))
+        .expectMount(KeepFocusInside())
+        .expect(text("No matching commands."))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "move", moveDate: "2026-03-12", dialogError: "Nope" }))
+        .expectMount(KeepFocusInside())
+        .expect(role("button", { name: "Move" }))
+        .toBeDisabled(false)
+        .expect(text("Nope"))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "create", calendars: [], busy: true }))
+        .expectMount(KeepFocusInside())
+        .expect(text("Connect a writable Google calendar to create events."))
+        .toExist()
+        .expect(role("button", { name: "Adding…" }))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "calendars" }))
+        .expectMount(KeepFocusInside())
+        .expect(attr("data-mobile-sidebar"))
+        .toExist();
+    }),
+  );
+
+  it.effect("the grid runs on past December into the next year's first months", () =>
+    Effect.gen(function* () {
+      const next = buildDemoYear(2027, new Date(2026, 2, 10));
+      (yield* scene({
+        ...seed,
+        date: "2026-12-10",
+        firstMonth: 9,
+        lastMonth: 14,
+        events: [...seed.events, ...next.events],
+      }))
+        .expect(attr("data-month-header", "12"))
+        .toHaveText("January2027")
+        .expect(attr("data-month-header", "14"))
+        .toHaveText("March2027")
+        .expect(attr("data-month-column", "15"))
+        .toBeAbsent()
+        .expect(attr("id", "year-grid-cell-2027-0-1"))
+        .toExist()
+        .expect(text("New year at the cabin"))
+        .toExist();
+      (yield* scene({ ...seed, date: "2026-12-10", printing: true }))
+        .expect(attr("data-month-column", "12"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("dropping a chip on a month column moves its event to the day under the pointer", () =>
+    Effect.gen(function* () {
+      const event = seed.events.find((item) => item.title === "Deep work sprint")!;
+      (yield* scene(seed))
+        .expect(attr("data-event-key", eventKey(event)))
+        .toHaveAttribute("draggable", "true")
+        // 30px rows: 5px into the eleventh row of February.
+        .drop(attr("data-month-column", "1"), {
+          data: { [EVENT_DRAG_TYPE]: eventKey(event) },
+          y: 10 * 30 + 5,
+        })
+        .expectExact(MoveEvent)
+        .check(({ pending }) => {
+          expect(pending[0]?.command.args).toMatchObject({ date: "2026-02-11" });
+        })
+        .resolve(MoveEvent, Message.SucceededMove({ id: 0 }));
+    }),
+  );
+
+  it.effect("the timeline marks search matches in bar titles", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, mode: "timeline", query: "sprint" }))
+        .expect(tag("mark"))
+        .toHaveText(/Sprint/i);
+    }),
+  );
+
+  it.effect("grid day details anchor beside the selected day", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, details: true, date: "2026-03-11" }))
+        .expectMount(AnchorDayPanel({ cellId: "year-grid-cell-2026-2-11" }))
+        .expect(role("dialog", { name: "March 11 events" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("timeline day details sit centered and show read-only events", () =>
+    Effect.gen(function* () {
+      (yield* scene({
+        ...seed,
+        mode: "timeline",
+        details: true,
+        date: "2026-03-11",
+        calendars: [],
+      }))
+        .expect(role("dialog", { name: "March 11 events" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("route screens", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, page: "signed-out", error: "Popup blocked" }))
+        .expect(role("heading", { name: "Connect a calendar to see 2026" }))
+        .toExist()
+        .expect(role("link", { name: "Open the demo" }))
+        .toExist()
+        .expect(role("alert"))
+        .toHaveText("Popup blocked");
+      (yield* scene({ ...seed, page: "not-found" }))
+        .expect(role("link", { name: "Go home" }))
+        .toExist();
+      (yield* scene({ ...seed, page: "callback", error: "Denied" }))
+        .expect(role("heading", { name: "Authentication failed" }))
+        .toExist();
+      (yield* scene({ ...seed, page: "callback" }))
+        .expect(role("heading", { name: "Authorizing with Google..." }))
+        .toExist();
+      (yield* scene({ ...seed, page: "loading" }))
+        .expect(role("heading", { name: "Loading calendar..." }))
+        .toExist();
+    }),
+  );
+});

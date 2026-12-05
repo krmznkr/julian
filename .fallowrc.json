@@ -4,7 +4,7 @@
     "**/*.test.ts",
     "**/*.spec.ts",
     "apps/web/public/bootstrap.js",
-    "apps/web/src/foldkit/entry.ts",
+    "apps/web/src/app/entry.ts",
     "apps/marketing/src/styles.css",
     "packages/release/src/cli.ts"
   ],

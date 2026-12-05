@@ -1,6 +1,6 @@
 # Development
 
-Julian is a Vite/Foldkit browser app served in production by a Cloudflare Worker.
+Julian is a Vite browser app built with Effect UI, served in production by a Cloudflare Worker.
 The browser owns the UI and calls Google Calendar/Tasks directly; the Worker
 serves assets, applies request protections, and proxies only OAuth token
 exchange and refresh.
@@ -16,7 +16,7 @@ A Bun workspace orchestrated by Turborepo:
 
 | Path                     | Package                 | Purpose                                                 |
 | ------------------------ | ----------------------- | ------------------------------------------------------- |
-| `apps/web`               | `@julian/web`           | The Vite/Foldkit calendar app                             |
+| `apps/web`               | `@julian/web`           | The Vite/Effect UI calendar app                           |
 | `apps/marketing`         | `@julian/marketing`     | Static marketing, privacy, and terms pages              |
 | `apps/edge`              | `@julian/edge`          | Cloudflare Worker: assets, OAuth proxy, protections     |
 | `apps/e2e`               | `@julian/e2e`           | Playwright, axe, and Lighthouse checks on the web build |
@@ -47,17 +47,25 @@ caches results that did not change.
 
 Run one package's script with a filter, e.g. `bun run --cwd apps/web preview`.
 
-## Foldkit frontend
+## Effect UI frontend
 
-The main entry point boots Foldkit 0.170.0 directly. `/demo` and signed-in
-`/{year}` routes use the same Schema model, Messages, pure update and view.
-The former `/foldkit.html` experiment redirects into `/demo`.
+The main entry point (`src/app/entry.ts`) mounts one Effect UI component,
+`Julian` in `src/app/component.ts`, with `BrowserHost.mount`. Effect UI ships
+in the `effect` package as `effect/ui`, `effect/ui/html` and their testing
+modules; its guides are in `node_modules/effect/ai-docs/src/90_ui`. `/demo` and
+signed-in `/{year}` routes use the same Schema model, Messages, transitions and
+view. The former `/foldkit.html` experiment redirects into `/demo`.
 
-`src/foldkit/model.ts` defines state and Messages. `app.ts` handles transitions;
-`commands.ts` executes Effects, and `subscriptions.ts` scopes browser listeners
-to the runtime. Rendering lives in `view.ts`, `grid-view.ts`, `timeline-view.ts`
-and `dialogs.ts`. Modal dialogs use Foldkit's scoped DOM helpers for focus,
-scroll locking and background isolation.
+`src/app/model.ts` defines state and Messages. `app.ts` holds the transitions as
+plain functions that return the next Model and its Commands, and
+`component.ts` turns each result into an Effect UI step. `commands.ts` defines
+the Commands: `Command.Service`s over the ports for I/O, `Command.make` for DOM
+work that reaches elements through the refs in `refs.ts`. `subscriptions.ts`
+lists the page-wide listeners. Rendering lives in `view.ts`, `grid-view.ts`,
+`timeline-view.ts` and `dialogs.ts`. The modal `<dialog>` opens and closes from
+the Model with `.modal(...)`, so the browser host handles focus trapping and
+background isolation. Event chips drag with Effect UI's native `draggable` and
+`dropTarget`.
 
 The existing year-view data and event ports remain in
 `src/year-view/year-view-ports.ts`. `CalendarPorts` supplies the
@@ -69,15 +77,14 @@ memory; signed-in preferences use browser storage.
 Use the existing production Playwright suite to check keyboard, touch, print,
 URLs and accessibility. The signed-in test intercepts Google requests with
 sample responses and verifies rollback after a rejected write. Unit tests
-exercise the update function, routing and mounted Foldkit runtime. The mounted
-tests use fake timers and dispose their runtime after each case.
+exercise the transitions, the Commands over fake ports, the view through
+`HtmlScene` and the whole app mounted with `BrowserHost` in jsdom. The mounted
+tests use fake timers and interrupt the app after each case.
 
-DevTools and its MCP bridge are disabled. Vite hot-model preservation is also
-disabled because it would send calendar state to the development server;
-source changes reload the app instead. Crash reporting passes only the
-Error through Julian's existing telemetry wrapper, never the Model, Message
-or OAuth callback URL. Pin reference examples to the installed
-[`foldkit@0.170.0` tag](https://github.com/foldkit/foldkit/tree/foldkit%400.170.0/examples).
+Effect UI DevTools are not installed, so no message log leaves the page. A
+root failure renders a fallback, and crash reporting passes only the Error
+through Julian's existing telemetry wrapper, never the Model, Message or OAuth
+callback URL.
 
 ## End-to-end and web-quality checks
 

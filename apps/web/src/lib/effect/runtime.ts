@@ -1,7 +1,7 @@
 // Shared Effect runtime for the browser app.
 //
 // The app's side-effecting layer (Google Calendar/Tasks I/O, storage,
-// navigation, background tasks) is written as `Effect` values. Foldkit Commands cross the boundary through `provideApp`, which executes
+// navigation, background tasks) is written as `Effect` values. Effect UI Commands cross the boundary through `provideApp`, which executes
 // each Effect with the same long-lived service graph.
 //
 // The layer graph is flat and topologically ordered: infrastructure at the
@@ -62,7 +62,7 @@ export type AppServices = Layer.Success<typeof AppLayer>;
 const appRuntime = ManagedRuntime.make(AppLayer);
 
 // Resolve the app services from the runtime and provide them, leaving an
-// Effect with no requirements. Ports hand these to Foldkit Commands. The Foldkit runtime owns their
+// Effect with no requirements. Ports hand these to Effect UI Commands. The Effect UI runtime owns their
 // fibers and cancellation; the service layer is still built once.
 export const provideApp = <A, E>(effect: Effect.Effect<A, E, AppServices>): Effect.Effect<A, E> =>
   Effect.flatMap(appRuntime.contextEffect, (context) => Effect.provideContext(effect, context));
