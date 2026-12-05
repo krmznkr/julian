@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/krmznkr/julian/compare/v0.7.2...v0.8.0) (2026-12-05)
+
+
+### Features
+
+* **web:** show the next year's first months after December ([#136](https://github.com/krmznkr/julian/issues/136)) ([1e21148](https://github.com/krmznkr/julian/commit/1e211483cdbacfcbfa88a6eca3393e4c4aefd391))
+
 ## [0.7.2](https://github.com/krmznkr/julian/compare/v0.7.1...v0.7.2) (2026-11-15)
 
 
