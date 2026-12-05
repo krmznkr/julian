@@ -1,0 +1,649 @@
+import { Effect, Schema } from "effect";
+import { Component, Mount } from "effect/ui";
+import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
+import { cellDomId } from "@/year-view/year-grid-keyboard";
+import { BUILD_INFO, buildLabel } from "@/lib/build-info";
+import {
+  DISPLAY_TIME_ZONE,
+  formatDateRange,
+  formatTimeRange,
+  getDefaultWritableCalendar,
+} from "@julian/domain";
+import { Search as SearchIcon, X } from "lucide";
+import { cn } from "@/lib/utils";
+import { icon } from "./icons";
+import { buttonClass, inputClass } from "./ui";
+import { nextThemeMode } from "@/lib/theme";
+import { yearGridShortcuts } from "@/year-view/year-grid-keyboard";
+import {
+  Message,
+  canModify,
+  eventKey,
+  eventsForDate,
+  selectedEvent,
+  type Event,
+  type Model,
+} from "./model";
+import { act, dateLabel, type Builder, type Content } from "./html";
+import { calendars } from "./sidebar-view";
+import { commandMatches } from "./command-palette";
+import { CommandSearch, ConfirmDelete, DialogClose, EventTitle, MoveDate } from "./refs";
+
+const linkButton = (h: Builder, label: string, action: Parameters<typeof act>[0], extra = "") =>
+  h.button
+    .attr("type", "button")
+    .class(cn("block text-xs underline underline-offset-2", extra))
+    .on("click", act(action))
+    .children(label);
+
+const colorSquare = (event: Event, h: Builder, extra = "") => {
+  const color = event.calendarColor ?? "#8b8b8b";
+  return h.span
+    .class(cn("size-2.5 shrink-0 rounded-[3px] border-2", extra))
+    .style({ borderColor: color, backgroundColor: event.allDay ? color : "transparent" })
+    .attr("aria-hidden", "true");
+};
+
+const eventDetail = (model: Model, event: Event | undefined, h: Builder) => {
+  if (!event)
+    return h.aside
+      .attr("aria-label", "Event details")
+      .class("flex min-h-40 w-72 items-center justify-center border-l border-border/80 px-3 py-2")
+      .children(
+        h.div
+          .class("flex flex-col items-center gap-2")
+          .children(
+            h.p.class("text-sm text-muted-foreground").children("No events on this day"),
+            linkButton(h, "New event", "create"),
+          ),
+      );
+  const calendar = model.calendars.find((entry) => entry.id === event.calendarId);
+  const writable = canModify(model, event);
+  return h.aside
+    .attr("aria-label", "Event details")
+    .class("min-h-40 w-72 border-l border-border/80 px-3 py-2")
+    .children(
+      h.div
+        .class("flex items-start gap-2 pr-6")
+        .children(
+          colorSquare(event, h, "mt-1"),
+          h.div
+            .class("min-w-0")
+            .children(
+              h.p
+                .class("line-clamp-3 text-sm leading-snug font-medium text-foreground")
+                .children(event.title),
+              h.p.class("mt-1 text-[11px] text-muted-foreground").children(formatTimeRange(event)),
+            ),
+        ),
+      h.div
+        .class("mt-3 space-y-1.5 text-[11px] text-muted-foreground")
+        .children(
+          h.p.id("event-dates").class("truncate").children(formatDateRange(event)),
+          h.p.class("truncate").children(calendar?.summary ?? event.calendarSummary ?? "Calendar"),
+          h.p(event.allDay ? "All-day event" : "Timed event"),
+          !event.allDay && h.p(`Times in ${DISPLAY_TIME_ZONE}`),
+          !writable && h.p("This event is read-only."),
+        ),
+      h.div
+        .class("mt-3 flex flex-col items-start gap-2")
+        .children(
+          writable && event.allDay && linkButton(h, "Move to another day", "move"),
+          writable && [
+            linkButton(h, "Edit event", "edit"),
+            linkButton(h, "Delete event", "delete"),
+          ],
+          (event.htmlLink || event.calendarId === "__google_tasks__") &&
+            linkButton(h, "Open in Google Calendar", "open-event"),
+          linkButton(h, "New event", "create"),
+        ),
+      event.description &&
+        h.p
+          .class(
+            "event-description mt-3 line-clamp-4 text-[11px] leading-relaxed text-muted-foreground",
+          )
+          .children(event.description),
+    );
+};
+
+export const placeDayPanel = (cell: Element, element: HTMLElement) =>
+  computePosition(cell, element, {
+    strategy: "fixed",
+    placement: "right-start",
+    middleware: [
+      offset(6),
+      flip({ padding: 8, crossAxis: false }),
+      shift({ padding: 8, crossAxis: true }),
+    ],
+  }).then(({ x, y }) => {
+    element.style.setProperty("left", `${x}px`);
+    element.style.setProperty("top", `${y}px`);
+    element.style.setProperty("visibility", "visible");
+  });
+
+// Beside the selected day like the React app's panel: to its right, or its
+// left when the right has no room, sliding over the grid when neither fits.
+export const AnchorDayPanel = Mount.make(
+  "AnchorDayPanel",
+  { args: { cellId: Schema.String } },
+  (element: HTMLElement, { cellId }) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const cell = element.ownerDocument.getElementById(cellId);
+        return cell ? autoUpdate(cell, element, () => void placeDayPanel(cell, element)) : () => {};
+      }),
+      (cleanup) => Effect.sync(cleanup),
+    ).pipe(Effect.as(Component.noop)),
+);
+
+const TABBABLE =
+  "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+// A native modal dialog lets Tab run past its last control into the browser's
+// own UI. This wraps Tab and Shift+Tab around the dialog's content instead.
+export const KeepFocusInside = Mount.make("KeepFocusInside", {}, (content: HTMLElement) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const wrap = (event: KeyboardEvent) => {
+        if (event.key !== "Tab") return;
+        const tabbable = Array.from(content.querySelectorAll<HTMLElement>(TABBABLE)).filter(
+          (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+        );
+        const first = tabbable[0];
+        const last = tabbable.at(-1);
+        const active = content.ownerDocument.activeElement;
+        const target = event.shiftKey
+          ? active === first
+            ? last
+            : null
+          : active === last
+            ? first
+            : null;
+        if (!target) return;
+        event.preventDefault();
+        target.focus();
+      };
+      content.addEventListener("keydown", wrap);
+      return () => content.removeEventListener("keydown", wrap);
+    }),
+    (remove) => Effect.sync(remove),
+  ).pipe(Effect.as(Component.noop)),
+);
+
+const dayPanelEvent = (event: Event, active: boolean, h: Builder) => {
+  const key = eventKey(event);
+  return h.li
+    .key(key)
+    .attr("role", "presentation")
+    .children(
+      h.button
+        .attr("type", "button")
+        .id(`day-panel-event-${key}`)
+        .attr("tabindex", "-1")
+        .attr("role", "option")
+        .attr("aria-selected", `${active}`)
+        .on("click", Message.SelectedEvent({ key }))
+        .class(
+          cn(
+            "flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+            active ? "bg-muted" : "hover:bg-muted/60",
+          ),
+        )
+        .children(
+          colorSquare(event, h),
+          h.span.class("min-w-0 flex-1 truncate text-[12px] text-foreground").children(event.title),
+          h.span
+            .class(
+              cn("shrink-0 text-[10px]", active ? "text-foreground/80" : "text-muted-foreground"),
+            )
+            .children(formatTimeRange(event)),
+        ),
+    );
+};
+
+export const dayDetails = (model: Model, h: Builder) => {
+  if (
+    !model.details ||
+    model.dialog !== "none" ||
+    (model.page !== "calendar" && model.page !== "demo")
+  )
+    return h.span;
+  const events = eventsForDate(model);
+  const selected = selectedEvent(model) ?? events[0];
+  const activeKey = selected ? eventKey(selected) : undefined;
+  const label = dateLabel(model.date);
+  // Phones have no room beside the day, so the panel sits at the bottom.
+  const anchored = model.mode === "grid" && model.width >= 640;
+  const panel = h.div
+    .key(`day-panel-${model.mode}-${model.date}`)
+    .id("day-details")
+    .attr("role", "dialog")
+    .attr("aria-modal", "true")
+    .attr("aria-label", `${label} events`)
+    .class(
+      cn(
+        "z-50 flex max-h-[min(60vh,480px)] max-w-[calc(100vw-16px)] overflow-auto rounded-[12px] border border-border bg-popover text-popover-foreground shadow-lg outline-none max-sm:flex-col print:hidden",
+        anchored
+          ? ""
+          : model.width < 640
+            ? "fixed inset-x-2 bottom-2"
+            : "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+      ),
+    )
+    .children(
+      h.div.class("w-64 overflow-y-auto p-2").children(
+        h.p.class("px-1.5 pb-1.5 text-[11px] font-medium text-muted-foreground").children(label),
+        events.length === 0
+          ? h.p.class("px-1.5 text-[12px] text-muted-foreground").children("No events")
+          : h.ul
+              .class("space-y-0.5")
+              .attr("role", "listbox")
+              .attr("tabindex", "-1")
+              .attr("aria-label", `Events for ${label}`)
+              .attr("aria-activedescendant", activeKey ? `day-panel-event-${activeKey}` : undefined)
+              .children(
+                events.map((event) => dayPanelEvent(event, eventKey(event) === activeKey, h)),
+              ),
+      ),
+      eventDetail(model, selected, h),
+      h.button
+        .attr("type", "button")
+        .attr("aria-label", "Close day details")
+        .on(
+          "click",
+          Message.PressedKey({
+            key: "Escape",
+            code: "Escape",
+            shift: false,
+            alt: false,
+            mod: false,
+            area: "grid",
+          }),
+        )
+        .class(
+          "absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        )
+        .children(icon(h, X, "size-3.5")),
+    );
+  return anchored
+    ? panel.style({ position: "fixed", left: "0", top: "0", visibility: "hidden" }).onMount(
+        AnchorDayPanel({
+          cellId: cellDomId(
+            model.year,
+            Number(model.date.slice(5, 7)) - 1,
+            Number(model.date.slice(8, 10)),
+          ),
+        }),
+      )
+    : panel;
+};
+
+const dialogTitle = (h: Builder, text: string, extra = "") =>
+  h.h2.class(cn("text-lg leading-none font-semibold", extra)).children(text);
+
+const dialogDescription = (h: Builder, text: string) =>
+  h.p.class("text-sm text-muted-foreground").children(text);
+
+const dialogHeader = (h: Builder, title: string, description?: string) =>
+  h.div
+    .class("flex flex-col gap-2 text-center sm:text-left")
+    .children(dialogTitle(h, title), description && dialogDescription(h, description));
+
+const dialogFooter = (h: Builder, ...children: ReadonlyArray<Content>) =>
+  h.div.class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end").children(children);
+
+const cancelButton = (model: Model, h: Builder) =>
+  h.button
+    .attr("type", "button")
+    .disabled(model.busy)
+    .class(buttonClass("outline"))
+    .on("click", act("close-dialog"))
+    .children("Cancel");
+
+const errorLine = (model: Model, h: Builder) =>
+  model.dialogError &&
+  h.p.attr("role", "alert").class("text-sm text-destructive").children(model.dialogError);
+
+const eventForm = (model: Model, h: Builder) => {
+  const event = selectedEvent(model);
+  const create = model.dialog === "create";
+  const target = create ? null : event;
+  const calendarName = create
+    ? (getDefaultWritableCalendar(model.calendars)?.summary ?? null)
+    : (target?.calendarSummary ?? null);
+  const dateText = create
+    ? `${dateLabel(model.date)}, ${model.year}`
+    : target
+      ? formatDateRange(target)
+      : "";
+  const error = errorLine(model, h);
+  return h.form.on("submit", act("submit")).children(
+    dialogHeader(
+      h,
+      create ? "New event" : "Edit event",
+      `${dateText}${calendarName ? ` · ${calendarName}` : ""}`,
+    ),
+    h.div.class("mt-4").children(
+      h.input
+        .id("event-title")
+        .ref(EventTitle)
+        .attr("type", "text")
+        .attr("aria-label", "Event title")
+        .attr("placeholder", "Event title")
+        .value(model.titleInput)
+        .attr("required", "")
+        .disabled(model.busy)
+        .class(inputClass())
+        .on("input", ({ value }) => Message.ChangedField({ field: "titleInput", value })),
+      create &&
+        calendarName === null &&
+        h.p
+          .class("mt-2 text-sm text-muted-foreground")
+          .children("Connect a writable Google calendar to create events."),
+      error && h.div.class("mt-2").children(error),
+    ),
+    h.div.class("mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end").children(
+      cancelButton(model, h),
+      h.button
+        .attr("type", "submit")
+        .disabled(model.busy || model.titleInput.trim() === "")
+        .class(buttonClass())
+        .children(model.busy ? (create ? "Adding…" : "Saving…") : create ? "Add event" : "Save"),
+    ),
+  );
+};
+
+const moveForm = (model: Model, h: Builder) => {
+  const event = selectedEvent(model);
+  return h.form
+    .on("submit", act("submit"))
+    .class("grid gap-4")
+    .children(
+      dialogHeader(
+        h,
+        "Move event",
+        `Pick the day “${event?.title ?? ""}” should start on. Its length stays the same.`,
+      ),
+      h.label
+        .attr("for", "move-date")
+        .class("grid gap-1.5 text-sm font-medium")
+        .children(
+          "Start date",
+          h.input
+            .id("move-date")
+            .ref(MoveDate)
+            .attr("type", "date")
+            .attr("required", "")
+            .value(model.moveDate)
+            .class(inputClass())
+            .on("input", ({ value }) => Message.ChangedField({ field: "moveDate", value })),
+        ),
+      errorLine(model, h),
+      dialogFooter(
+        h,
+        cancelButton(model, h),
+        h.button
+          .attr("type", "submit")
+          .disabled(!/^\d{4}-\d{2}-\d{2}$/.test(model.moveDate))
+          .class(buttonClass())
+          .children("Move"),
+      ),
+    );
+};
+
+const deleteBody = (model: Model, h: Builder) => {
+  const event = selectedEvent(model);
+  return [
+    dialogHeader(
+      h,
+      "Delete event?",
+      `“${event?.title ?? "This event"}” will be permanently removed from Google Calendar.`,
+    ),
+    errorLine(model, h),
+    dialogFooter(
+      h,
+      cancelButton(model, h),
+      h.button
+        .id("confirm-delete")
+        .ref(ConfirmDelete)
+        .attr("type", "button")
+        .disabled(model.busy)
+        .class(buttonClass("destructive"))
+        .on("click", act("submit"))
+        .children(model.busy ? "Deleting…" : "Delete"),
+    ),
+  ];
+};
+
+const helpBody = (model: Model, h: Builder) => [
+  dialogHeader(h, "Keyboard shortcuts"),
+  h.dl
+    .class("grid max-h-[min(60vh,28rem)] gap-x-6 gap-y-2 overflow-y-auto sm:grid-cols-2")
+    .children(
+      yearGridShortcuts(model.platform).map((shortcut) =>
+        h.div
+          .class("flex items-start justify-between gap-3 text-sm")
+          .children(
+            h.dt.class("shrink-0 font-mono text-xs text-muted-foreground").children(shortcut.keys),
+            h.dd.class("text-right text-foreground").children(shortcut.action),
+          ),
+      ),
+    ),
+];
+
+const commandsBody = (model: Model, h: Builder) => {
+  const matches = commandMatches(model);
+  return [
+    h.h2.class("sr-only").children("Commands"),
+    h.p.class("sr-only").children("Search for a command to run"),
+    h.div
+      .class(
+        "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
+      )
+      .children(
+        h.div.class("flex h-12 items-center gap-2 border-b px-3").children(
+          icon(h, SearchIcon, "size-5 shrink-0 opacity-50"),
+          h.input
+            .id("command-search")
+            .ref(CommandSearch)
+            .attr("role", "combobox")
+            .attr("aria-label", "Search commands")
+            .attr("aria-expanded", "true")
+            .attr("aria-controls", "command-list")
+            .attr("aria-autocomplete", "list")
+            .attr("aria-activedescendant", matches[0] ? "command-option-0" : undefined)
+            .attr("placeholder", "Search commands…")
+            .value(model.commandQuery)
+            .class(
+              "flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground",
+            )
+            .on("input", ({ value }) => Message.ChangedField({ field: "commandQuery", value }))
+            .on(
+              "keydown",
+              ({ key }) => (key === "Enter" ? Message.SubmittedCommand() : undefined),
+              { preventDefault: true },
+            ),
+        ),
+        h.div.class("max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto").children(
+          matches.length === 0
+            ? h.p.class("py-6 text-center text-sm").children("No matching commands.")
+            : h.div.class("overflow-hidden p-1 px-2 text-foreground").children(
+                h.p
+                  .class("px-2 py-1.5 text-xs font-medium text-muted-foreground")
+                  .children("Actions"),
+                h.div
+                  .id("command-list")
+                  .attr("role", "listbox")
+                  .attr("aria-label", "Commands")
+                  .children(
+                    matches.map((choice, index) =>
+                      h.button
+                        .attr("type", "button")
+                        .id(`command-option-${index}`)
+                        .attr("role", "option")
+                        .attr("tabindex", "-1")
+                        .attr("aria-selected", `${index === 0}`)
+                        .on("click", act(choice.action))
+                        .class(
+                          cn(
+                            "relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-3 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground",
+                            index === 0 && "bg-accent text-accent-foreground",
+                          ),
+                        )
+                        .children(
+                          h.span(choice.name),
+                          choice.hint &&
+                            h.span
+                              .class("ml-auto text-xs tracking-widest text-muted-foreground")
+                              .children(choice.hint),
+                        ),
+                    ),
+                  ),
+              ),
+        ),
+      ),
+  ];
+};
+
+const settingsSelect = (
+  h: Builder,
+  id: string,
+  label: string,
+  value: string,
+  options: readonly string[],
+  field: "fontSize" | "density",
+) =>
+  h.label
+    .attr("for", id)
+    .class("grid gap-1.5 text-sm font-medium")
+    .children(
+      label,
+      h.select
+        .id(id)
+        .value(value)
+        .class(inputClass("capitalize"))
+        .on("change", ({ value: next }) => Message.ChangedSetting({ field, value: next }))
+        .children(options.map((option) => h.option.attr("value", option).children(option))),
+    );
+
+const settingsBody = (model: Model, h: Builder) => [
+  dialogHeader(h, "Appearance", `Julian ${buildLabel(BUILD_INFO)}`),
+  h.div
+    .class("grid gap-4")
+    .children(
+      settingsSelect(
+        h,
+        "font-size",
+        "Font size",
+        model.fontSize,
+        ["small", "medium", "large"],
+        "fontSize",
+      ),
+      settingsSelect(h, "density", "Density", model.density, ["comfortable", "compact"], "density"),
+    ),
+  dialogFooter(
+    h,
+    h.button
+      .attr("type", "button")
+      .class(buttonClass("outline"))
+      .on("click", act("theme"))
+      .children(`Switch to ${nextThemeMode(model.theme)} theme`),
+  ),
+];
+
+const dialogLabel = (dialog: Model["dialog"]) =>
+  dialog === "create"
+    ? "New event"
+    : dialog === "edit"
+      ? "Edit event"
+      : dialog === "move"
+        ? "Move event"
+        : dialog === "delete"
+          ? "Delete event?"
+          : dialog === "help"
+            ? "Keyboard shortcuts"
+            : dialog === "commands"
+              ? "Commands"
+              : dialog === "calendars"
+                ? "Calendars"
+                : "Appearance";
+
+const panelWidth = (dialog: Model["dialog"]) =>
+  dialog === "help"
+    ? "sm:max-w-2xl"
+    : dialog === "move"
+      ? "sm:max-w-sm"
+      : dialog === "commands"
+        ? "overflow-hidden p-0 sm:max-w-lg"
+        : "sm:max-w-md";
+
+const dialogBody = (model: Model, h: Builder) =>
+  model.dialog === "create" || model.dialog === "edit"
+    ? eventForm(model, h)
+    : model.dialog === "move"
+      ? moveForm(model, h)
+      : model.dialog === "delete"
+        ? deleteBody(model, h)
+        : model.dialog === "help"
+          ? helpBody(model, h)
+          : model.dialog === "commands"
+            ? commandsBody(model, h)
+            : settingsBody(model, h);
+
+// One modal dialog shows every overlay. The Model opens and closes it; Escape
+// and other close requests arrive as `cancel`.
+export const dialogView = (model: Model, h: Builder) => {
+  const drawer = model.dialog === "calendars";
+  return h.dialog
+    .id("app-dialog")
+    .attr("aria-label", dialogLabel(model.dialog))
+    .attr("tabindex", "-1")
+    .attr("data-mobile-sidebar", drawer ? "" : undefined)
+    .modal(model.dialog !== "none")
+    .on("cancel", act("close-dialog"))
+    .class(
+      "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-foreground backdrop:bg-transparent",
+    )
+    .children(
+      model.dialog !== "none" && [
+        h.button
+          .attr("type", "button")
+          .attr("tabindex", "-1")
+          .attr("aria-label", drawer ? "Close sidebar" : "Close dialog backdrop")
+          .class(cn("fixed inset-0 z-50 animate-in bg-black/50 fade-in-0", drawer && "bg-black/40"))
+          .on("click", act("close-dialog")),
+        drawer
+          ? h.section
+              .attr("data-slot", "dialog-content")
+              .onMount(KeepFocusInside())
+              .class(
+                "fixed inset-y-0 left-0 z-50 h-full w-72 overflow-y-auto border-r border-border/60 bg-card px-4 py-4 shadow-xl scrollbar-minimal",
+              )
+              .children(calendars(model, h, true))
+          : h.section
+              .attr("data-slot", "dialog-content")
+              .onMount(KeepFocusInside())
+              .class(
+                cn(
+                  "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] animate-in gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none fade-in-0 zoom-in-95",
+                  panelWidth(model.dialog),
+                ),
+              )
+              .children(
+                dialogBody(model, h),
+                h.button
+                  .id("dialog-close")
+                  .ref(DialogClose)
+                  .attr("type", "button")
+                  .on("click", act("close-dialog"))
+                  .class(
+                    cn(
+                      "absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden",
+                      model.dialog === "commands" && "top-3.5",
+                    ),
+                  )
+                  .children(icon(h, X, "size-4"), h.span.class("sr-only").children("Close")),
+              ),
+      ],
+    );
+};

@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Runtime } from "foldkit";
-import { init, update } from "./app";
-import { Message, Model } from "./model";
-import { browserPortsLayer } from "./services";
-import { subscriptions } from "./subscriptions";
-import { view } from "./view";
+import { Effect, Fiber, Layer } from "effect";
+import { BrowserHost } from "effect/ui/html";
+import { Julian } from "./component";
 
 const frames = () => vi.advanceTimersByTimeAsync(80);
 const click = async (selector: string) => {
@@ -32,7 +29,7 @@ const submit = async () => {
     .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await frames();
 };
-let handle: ReturnType<typeof Runtime.embed> | undefined;
+let handle: Fiber.Fiber<never> | undefined;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-03-10T12:00:00"));
@@ -45,6 +42,12 @@ beforeEach(async () => {
     configurable: true,
     value: function (this: Element) {
       return !this.closest("[inert], [hidden]") && getComputedStyle(this).display !== "none";
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
     },
   });
   Object.defineProperty(HTMLDialogElement.prototype, "show", {
@@ -62,25 +65,13 @@ beforeEach(async () => {
   localStorage.clear();
   window.history.replaceState({}, "", "/demo/2026?month=3&day=10");
   document.body.innerHTML = '<div id="root"></div>';
-  handle = Runtime.embed(
-    Runtime.makeApplication({
-      Model,
-      init,
-      update,
-      view,
-      subscriptions,
-      container: document.getElementById("root"),
-      resources: browserPortsLayer,
-      routing: {
-        onUrlRequest: (request) => Message.ClickedLink({ request }),
-        onUrlChange: (url) => Message.ChangedUrl({ url }),
-      },
-    }),
+  handle = Effect.runFork(
+    Layer.launch(BrowserHost.mount(Julian, {}, document.getElementById("root")!)),
   );
   await frames();
 });
 afterEach(async () => {
-  handle?.dispose();
+  if (handle) await Effect.runPromise(Fiber.interrupt(handle));
   await frames();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
@@ -88,7 +79,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe("the mounted Foldkit application", () => {
+describe("the mounted application", () => {
   it("creates, renames, moves and deletes through the real demo ports", async () => {
     expect(document.querySelector('[role="application"]')).not.toBeNull();
     await press("n");

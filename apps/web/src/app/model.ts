@@ -1,7 +1,5 @@
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
-import { Url } from "foldkit/url";
-import { UrlRequest } from "foldkit/navigation";
+import { UiSchema } from "effect/ui";
 import {
   buildEventKey,
   buildMonthSegments,
@@ -107,7 +105,6 @@ export const Model = Schema.Struct({
     }),
   ),
   failNextMove: Schema.Boolean,
-  dragKey: Schema.NullOr(Schema.String),
   digits: Schema.String,
   digitKind: Schema.String,
   digitId: Schema.Number,
@@ -147,8 +144,9 @@ const Action = Schema.Literals([
   "dismiss-error",
   "toggle-mode",
 ]);
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
   Booted: {
+    href: Schema.String,
     today: Schema.String,
     connected: Schema.Boolean,
     width: Schema.Number,
@@ -159,8 +157,9 @@ export const Message = defineMessageUnion({
     platform: Schema.String,
     reducedMotion: Schema.Boolean,
   },
-  ChangedUrl: { url: Url },
-  ClickedLink: { request: UrlRequest },
+  ChangedUrl: { href: Schema.String },
+  // `internal` links stay in the app; others leave the page.
+  ClickedLink: { href: Schema.String, internal: Schema.Boolean },
   SucceededLoad: {
     id: Schema.Number,
     year: Schema.Number,
@@ -204,9 +203,7 @@ export const Message = defineMessageUnion({
   FailedMutation: { year: Schema.Number, error: Schema.String },
   SucceededMove: { id: Schema.Number },
   FailedMove: { id: Schema.Number, error: Schema.String },
-  StartedDrag: { key: Schema.String },
-  DroppedEvent: { date: Schema.String },
-  EndedDrag: {},
+  DroppedEvent: { key: Schema.String, date: Schema.String },
   ChangedViewport: { width: Schema.Number },
   ScrolledGrid: { first: Schema.Number, last: Schema.Number },
   ChangedPrint: { printing: Schema.Boolean },
@@ -215,7 +212,6 @@ export const Message = defineMessageUnion({
   FailedAuth: { error: Schema.String },
   LoggedOut: {},
   AdvancedTour: { step: Schema.Number },
-  Completed: {},
 });
 export type Message = typeof Message.Type;
 
@@ -249,7 +245,7 @@ export const eventsForDate = (model: Model): readonly Event[] => {
     ),
   );
 };
-export const initialModel = (href = "/"): Model => ({
+export const initialModel = (href = ""): Model => ({
   page: "loading",
   href,
   year: 2026,
@@ -291,7 +287,6 @@ export const initialModel = (href = "/"): Model => ({
   nextMoveId: 0,
   pending: [],
   failNextMove: false,
-  dragKey: null,
   digits: "",
   digitKind: "",
   digitId: 0,

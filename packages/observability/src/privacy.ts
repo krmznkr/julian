@@ -47,9 +47,22 @@ const assetUrl = (value: string | undefined): string | undefined => {
   }
 };
 
+// Optional SDK fields stay absent rather than present as `undefined`.
+const defined = <K extends string, V>(key: K, value: V | undefined) =>
+  (value === undefined ? {} : { [key]: value }) as { readonly [P in K]?: V };
+
 const safeFrame = (frame: StackFrame): StackFrame[] => {
   const filename = assetUrl(frame.filename);
-  return filename ? [{ filename, lineno: frame.lineno, colno: frame.colno, in_app: true }] : [];
+  return filename
+    ? [
+        {
+          filename,
+          ...defined("lineno", frame.lineno),
+          ...defined("colno", frame.colno),
+          in_app: true,
+        },
+      ]
+    : [];
 };
 
 // Status codes are a closed set, but a custom status message is free text that
@@ -81,9 +94,9 @@ const CHILD_SPAN_NAME = "Application performance";
 export const sanitizeSpan = (span: SpanJSON): SpanJSON => ({
   trace_id: hexId(span.trace_id, 32) ?? "0".repeat(32),
   span_id: hexId(span.span_id, 16) ?? "0".repeat(16),
-  parent_span_id: hexId(span.parent_span_id, 16),
+  ...defined("parent_span_id", hexId(span.parent_span_id, 16)),
   start_timestamp: span.start_timestamp,
-  timestamp: span.timestamp,
+  ...defined("timestamp", span.timestamp),
   op: "app",
   status: SPAN_STATUSES.has(span.status) ? span.status : "internal_error",
   // In static mode Sentry applies this hook to transaction roots before
@@ -116,10 +129,10 @@ export const sanitizeStreamedSpan = (span: StreamedSpanJSON, release: string): S
   return {
     trace_id: hexId(span.trace_id, 32) ?? "0".repeat(32),
     span_id: hexId(span.span_id, 16) ?? "0".repeat(16),
-    parent_span_id: hexId(span.parent_span_id, 16),
+    ...defined("parent_span_id", hexId(span.parent_span_id, 16)),
     name,
     start_timestamp: span.start_timestamp,
-    end_timestamp: span.end_timestamp,
+    ...defined("end_timestamp", span.end_timestamp),
     status: span.status === "ok" ? "ok" : "error",
     is_segment: segment,
     attributes: {

@@ -1,7 +1,10 @@
-import type { HtmlBuilder } from "foldkit/html";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
 import { Message, type Model } from "./model";
 
-export type Builder = HtmlBuilder<Message>;
+export type Builder = Html.H<Message>;
+/** A node a view helper takes as a child. */
+export type Content = View.Content<Message>;
 export const act = (action: Parameters<typeof Message.ClickedAction>[0]["action"]) =>
   Message.ClickedAction({ action });
 const longMonth = new Intl.DateTimeFormat("en", { month: "long" });
@@ -23,5 +26,5 @@ export const highlighted = (title: string, model: Model, h: Builder) => {
       ...parts(end),
     ];
   };
-  return parts(0).map((part) => (part.match ? h.mark([], [part.text]) : part.text));
+  return parts(0).map((part) => (part.match ? h.mark(part.text) : part.text));
 };

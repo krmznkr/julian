@@ -24,7 +24,7 @@ export interface RecordedRequest {
   // Lowercased header names -> value, so tests can assert on what actually goes
   // on the wire (e.g. that no header shows up which would break CORS preflight).
   readonly headers: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly body?: string | undefined;
 }
 
 export interface FetchStub {
@@ -88,8 +88,8 @@ export interface TestEnv {
 export const layer = (options: {
   readonly fetch: FetchStub;
   readonly navigations: Ref.Ref<ReadonlyArray<NavigationCall>>;
-  readonly storage?: Readonly<Record<string, string>>;
-  readonly config?: Partial<AppConfigShape>;
+  readonly storage?: Readonly<Record<string, string>> | undefined;
+  readonly config?: Partial<AppConfigShape> | undefined;
 }) => {
   const infrastructure = Layer.mergeAll(
     FetchHttpClient.layer.pipe(Layer.provide(options.fetch.layer)),

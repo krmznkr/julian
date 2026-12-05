@@ -1,1 +1,1 @@
-import "./foldkit/entry";
+import "./app/entry";

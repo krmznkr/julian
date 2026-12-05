@@ -1,6 +1,6 @@
 // The seams that separate the year view from the outside world.
 //
-// Foldkit owns routing and UI preferences. The live app plugs in the Google
+// The app owns routing and UI preferences. The live app plugs in the Google
 // Calendar API and stored selection; the demo plugs in fixture years and an
 // in-memory store. Both render the same view and run the same update function.
 import type { Effect } from "effect";

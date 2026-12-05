@@ -81,13 +81,14 @@ describe("telemetry privacy boundary", () => {
     expect(JSON.stringify(clean)).not.toContain(secret);
     expect(clean.status).toBe("internal_error");
     expect(sanitizeSpan({ ...span, status: "deadline_exceeded" }).status).toBe("deadline_exceeded");
-    expect(
-      sanitizeSpan({ ...span, trace_id: secret, span_id: secret, parent_span_id: secret }),
-    ).toMatchObject({
-      trace_id: "0".repeat(32),
-      span_id: "0".repeat(16),
-      parent_span_id: undefined,
+    const forged = sanitizeSpan({
+      ...span,
+      trace_id: secret,
+      span_id: secret,
+      parent_span_id: secret,
     });
+    expect(forged).toMatchObject({ trace_id: "0".repeat(32), span_id: "0".repeat(16) });
+    expect(forged).not.toHaveProperty("parent_span_id");
     expect(sanitizeSpan({ ...span, parent_span_id: spanId }).parent_span_id).toBe(spanId);
     expect(clean).toMatchObject({
       trace_id: traceId,
@@ -167,10 +168,10 @@ describe("telemetry privacy boundary", () => {
     expect(clean).toMatchObject({
       trace_id: "0".repeat(32),
       span_id: "0".repeat(16),
-      parent_span_id: undefined,
       name: "Application performance",
       attributes: { "sentry.op": "app", "sentry.release": "sha" },
     });
+    expect(clean).not.toHaveProperty("parent_span_id");
     expect(clean.attributes).not.toHaveProperty("sentry.segment.id");
     expect(JSON.stringify(clean)).not.toContain(secret);
   });

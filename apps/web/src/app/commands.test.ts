@@ -2,7 +2,16 @@ import { describe, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
-import { Auth, Boot, LoadYear, MoveEvent, MutateEvent, OpenExternal, TourTick } from "./commands";
+import {
+  Auth,
+  Boot,
+  LoadYear,
+  MoveEvent,
+  MutateEvent,
+  OpenExternal,
+  TourTick,
+  commandLayers,
+} from "./commands";
 import { CalendarFailure, CalendarPorts, browserPortsLayer, type PortsShape } from "./services";
 
 const event = {
@@ -16,6 +25,7 @@ const event = {
 };
 const calendar = { id: "c", summary: "Personal", accessRole: "owner" };
 const boot = {
+  href: "/2026",
   today: "2026-03-10",
   connected: true,
   width: 1000,
@@ -49,25 +59,31 @@ const ports: PortsShape = {
   callback: Effect.void,
   logout: Effect.void,
   external: () => Effect.void,
+  navigate: (href) => Effect.succeed(href),
+  load: () => Effect.void,
   preference: () => Effect.void,
   sidebar: () => Effect.void,
   resetDemo: Effect.void,
 };
-const layer = Layer.succeed(CalendarPorts, CalendarPorts.of(ports));
+const commands = (shape: PortsShape) =>
+  Layer.mergeAll(...commandLayers).pipe(
+    Layer.provide(Layer.succeed(CalendarPorts, CalendarPorts.of(shape))),
+  );
+const layer = commands(ports);
 
-describe("Foldkit I/O commands", () => {
+describe("I/O commands", () => {
   it.effect("loads, mutates and authenticates through injectable ports", () =>
     Effect.gen(function* () {
-      expect(yield* Boot().effect).toMatchObject({ _tag: "Booted", connected: true });
-      expect((yield* LoadYear({ year: 2026, id: 1, demo: false, reset: false }).effect)._tag).toBe(
-        "SucceededLoad",
-      );
-      expect((yield* LoadYear({ year: 2026, id: 2, demo: true, reset: true }).effect)._tag).toBe(
-        "SucceededLoad",
-      );
+      expect(yield* Boot.make().effect).toMatchObject({ _tag: "Booted", connected: true });
+      expect(
+        (yield* LoadYear.make({ year: 2026, id: 1, demo: false, reset: false }).effect)._tag,
+      ).toBe("SucceededLoad");
+      expect(
+        (yield* LoadYear.make({ year: 2026, id: 2, demo: true, reset: true }).effect)._tag,
+      ).toBe("SucceededLoad");
       for (const operation of ["create", "edit", "delete"] as const) {
         expect(
-          (yield* MutateEvent({
+          (yield* MutateEvent.make({
             year: 2026,
             demo: false,
             operation,
@@ -79,15 +95,13 @@ describe("Foldkit I/O commands", () => {
         ).toBe("SucceededMutation");
       }
       for (const operation of ["connect", "callback", "logout"] as const) {
-        expect((yield* Auth({ operation }).effect)._tag).toBe(
+        expect((yield* Auth.make({ operation }).effect)._tag).toBe(
           operation === "logout" ? "LoggedOut" : "SucceededAuth",
         );
       }
-      expect((yield* OpenExternal({ href: "https://calendar.google.com/" }).effect)._tag).toBe(
-        "Completed",
-      );
+      yield* OpenExternal.make({ href: "https://calendar.google.com/" }).effect;
       expect(
-        (yield* MutateEvent({
+        (yield* MutateEvent.make({
           year: 2026,
           demo: true,
           operation: "create",
@@ -98,7 +112,7 @@ describe("Foldkit I/O commands", () => {
         }).effect)._tag,
       ).toBe("FailedMutation");
       expect(
-        (yield* MutateEvent({
+        (yield* MutateEvent.make({
           year: 2026,
           demo: true,
           operation: "edit",
@@ -113,33 +127,40 @@ describe("Foldkit I/O commands", () => {
 
   it.effect("turns typed load, auth and move failures into Messages", () =>
     Effect.gen(function* () {
-      expect((yield* LoadYear({ year: 2026, id: 1, demo: false, reset: false }).effect)._tag).toBe(
-        "FailedLoad",
-      );
-      expect((yield* Auth({ operation: "callback" }).effect)._tag).toBe("FailedAuth");
       expect(
-        (yield* MoveEvent({ id: 1, before: event, date: "2026-04-02", demo: false, fail: false })
-          .effect)._tag,
+        (yield* LoadYear.make({ year: 2026, id: 1, demo: false, reset: false }).effect)._tag,
+      ).toBe("FailedLoad");
+      expect((yield* Auth.make({ operation: "callback" }).effect)._tag).toBe("FailedAuth");
+      expect(
+        (yield* MoveEvent.make({
+          id: 1,
+          before: event,
+          date: "2026-04-02",
+          demo: false,
+          fail: false,
+        }).effect)._tag,
       ).toBe("FailedMove");
     }).pipe(
-      Effect.provideService(CalendarPorts, {
-        ...ports,
-        connect: failing,
-        callback: failing,
-        source: () => ({ load: () => failing, persistSelection: () => undefined }),
-        api: () => ({ ...ports.api(false), moveEvent: () => failing }),
-      }),
+      Effect.provide(
+        commands({
+          ...ports,
+          connect: failing,
+          callback: failing,
+          source: () => ({ load: () => failing, persistSelection: () => undefined }),
+          api: () => ({ ...ports.api(false), moveEvent: () => failing }),
+        }),
+      ),
     ),
   );
 
   it.effect("drives the demo failure and tour delays with TestClock", () =>
     Effect.gen(function* () {
       const move = yield* Effect.forkChild(
-        MoveEvent({ id: 2, before: event, date: "2026-04-02", demo: true, fail: true }).effect,
+        MoveEvent.make({ id: 2, before: event, date: "2026-04-02", demo: true, fail: true }).effect,
       );
       yield* TestClock.adjust(700);
       expect((yield* Fiber.join(move))._tag).toBe("FailedMove");
-      const tick = yield* Effect.forkChild(TourTick({ step: 2, millis: 500 }).effect);
+      const tick = yield* Effect.forkChild(TourTick.make({ step: 2, millis: 500 }).effect);
       yield* TestClock.adjust(500);
       expect(yield* Fiber.join(tick)).toMatchObject({ _tag: "AdvancedTour", step: 2 });
     }).pipe(Effect.provide(layer)),

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Option } from "effect";
-import { fromString } from "foldkit/url";
-import { UrlRequest } from "foldkit/navigation";
 import { buildDemoYear } from "@/demo/demo-data";
-import { init, update } from "./app";
+import { init, update, type AppCommand, type Result } from "./app";
+import { LoadYear } from "./commands";
 import { Message, eventKey, initialModel, type Model } from "./model";
+import { MainContent } from "./refs";
 
 const demo = buildDemoYear(2026, new Date(2026, 2, 10));
 const seed: Model = {
@@ -39,40 +38,44 @@ const key = (
       ...extras,
     }),
   );
-const url = (value: string) => Option.getOrThrow(fromString(`https://julian.invalid${value}`));
+const args = (command: AppCommand | undefined) =>
+  command && "args" in command ? (command.args as Readonly<Record<string, unknown>>) : undefined;
+const names = (result: Result) =>
+  result.commands?.map((command) => ("name" in command ? command.name : "interrupt"));
+const firstArgs = (result: Result) => args(result.commands?.[0]);
+const bootInfo = {
+  href: "/demo",
+  today: "2026-03-10",
+  connected: false,
+  width: 1200,
+  theme: "system" as const,
+  sidebarCollapsed: false,
+  fontSize: "medium",
+  density: "comfortable",
+  platform: "Linux",
+  reducedMotion: true,
+};
 
-describe("Foldkit application lifecycle", () => {
+describe("application lifecycle", () => {
   it("focuses the skip-link target and ignores unchanged scroll windows", () => {
     expect(
-      update(
-        seed,
-        Message.ClickedLink({ request: UrlRequest.Internal({ url: url("/demo#main-content") }) }),
-      ).commands?.[0]?.args,
-    ).toEqual({ selector: "#main-content" });
+      firstArgs(update(seed, Message.ClickedLink({ href: "/demo#main-content", internal: true }))),
+    ).toMatchObject({ ref: MainContent });
     expect(
       update(seed, Message.ScrolledGrid({ first: seed.firstMonth, last: seed.lastMonth })).model,
     ).toBe(seed);
   });
   it("keeps marketing navigation separate from calendar history and reports auth failures", () => {
-    const home = update(
+    const home = update(seed, Message.ClickedLink({ href: "/home", internal: true }));
+    expect(names(home)).toEqual(["julian/LeavePage"]);
+    const demoLink = update(seed, Message.ClickedLink({ href: "/demo/2027", internal: true }));
+    expect(names(demoLink)).toEqual(["julian/Navigate"]);
+    expect(firstArgs(demoLink)).toEqual({ href: "/demo/2027", replace: false });
+    const google = update(
       seed,
-      Message.ClickedLink({ request: UrlRequest.Internal({ url: url("/home") }) }),
+      Message.ClickedLink({ href: "https://calendar.google.com/", internal: false }),
     );
-    expect(home.commands?.[0]?.args).toMatchObject({ external: true });
-    expect(
-      update(
-        seed,
-        Message.ClickedLink({ request: UrlRequest.Internal({ url: url("/demo/2027") }) }),
-      ).commands?.[0]?.args,
-    ).toMatchObject({ external: false });
-    expect(
-      update(
-        seed,
-        Message.ClickedLink({
-          request: UrlRequest.External({ href: "https://calendar.google.com/" }),
-        }),
-      ).commands?.[0]?.args,
-    ).toMatchObject({ external: true });
+    expect(names(google)).toEqual(["julian/LeavePage"]);
     const failed = update(
       { ...seed, connecting: true },
       Message.FailedAuth({ error: "Denied" }),
@@ -80,11 +83,11 @@ describe("Foldkit application lifecycle", () => {
     expect(failed).toMatchObject({ connecting: false, error: "Denied" });
     expect(action(failed, "dismiss-error").model.error).toBeNull();
     expect(action(seed, "connect").model.connecting).toBe(true);
-    expect(action(seed, "logout").commands?.[0]?.name).toBe("Auth");
+    expect(names(action(seed, "logout"))).toEqual(["julian/Auth"]);
     expect(update(seed, Message.LoggedOut()).model.page).toBe("signed-out");
-    expect(
-      update({ ...seed, page: "callback" }, Message.SucceededAuth()).commands?.[0]?.args,
-    ).toMatchObject({ external: true });
+    expect(names(update({ ...seed, page: "callback" }, Message.SucceededAuth()))).toEqual([
+      "julian/LeavePage",
+    ]);
     expect(update(seed, Message.SucceededAuth()).model).toBe(seed);
     expect(update(seed, Message.ChangedSystemTheme({ dark: true })).commands).toHaveLength(1);
     expect(
@@ -95,13 +98,11 @@ describe("Foldkit application lifecycle", () => {
   it("shows signed-out and invalid routes without loading calendar data", () => {
     const signedOut = update(
       { ...seed, page: "signed-out" },
-      Message.ChangedUrl({ url: url("/2026/07") }),
+      Message.ChangedUrl({ href: "/2026/07" }),
     );
     expect(signedOut.model).toMatchObject({ page: "signed-out", date: "2026-07-01" });
-    expect(signedOut.commands?.[0]?.args).toMatchObject({
-      href: "/2026?month=7&day=1&details=false",
-    });
-    expect(update(seed, Message.ChangedUrl({ url: url("/invalid") })).model.page).toBe("not-found");
+    expect(firstArgs(signedOut)).toMatchObject({ href: "/2026?month=7&day=1&details=false" });
+    expect(update(seed, Message.ChangedUrl({ href: "/invalid" })).model.page).toBe("not-found");
   });
 
   it("runs the tour through real transitions and stops on user input", () => {
@@ -110,8 +111,8 @@ describe("Foldkit application lifecycle", () => {
     expect(first).toMatchObject({ tour: 1, details: true });
     const second = update(first, Message.AdvancedTour({ step: 2 })).model;
     expect(second).toMatchObject({ tour: 2, dialog: "create", titleInput: "Dinner with friends" });
-    expect(update(second, Message.AdvancedTour({ step: 20 })).commands?.[0]?.name).toBe(
-      "MutateEvent",
+    expect(names(update(second, Message.AdvancedTour({ step: 20 })))?.[0]).toBe(
+      "julian/MutateEvent",
     );
     const third = update(second, Message.AdvancedTour({ step: 3 })).model;
     expect(third.dialog).toBe("commands");
@@ -122,50 +123,34 @@ describe("Foldkit application lifecycle", () => {
     expect(action(first, "tour").model.tourRunning).toBe(false);
     expect(key(first, "ArrowDown").model.tourRunning).toBe(false);
     expect(update(seed, Message.AdvancedTour({ step: 1 })).model).toBe(seed);
-    expect(action(seed, "reset-demo").commands?.[0]?.args).toMatchObject({ reset: true });
+    expect(firstArgs(action(seed, "reset-demo"))).toMatchObject({ reset: true });
   });
   it("boots routing without keeping an OAuth code in the model", () => {
-    expect(init(url("/auth/callback?code=private-value")).model.href).toBe("/auth/callback");
+    expect(names(init())).toEqual(["julian/Boot"]);
     expect(
-      update(seed, Message.ChangedUrl({ url: url("/auth/callback?code=private-value") })).model
-        .href,
+      update(seed, Message.ChangedUrl({ href: "/auth/callback?code=private-value" })).model.href,
     ).toBe("/auth/callback");
-    const boot = update(
-      initialModel("/demo"),
-      Message.Booted({
-        today: "2026-03-10",
-        connected: false,
-        width: 1200,
-        theme: "system",
-        sidebarCollapsed: false,
-        fontSize: "medium",
-        density: "comfortable",
-        platform: "Linux",
-        reducedMotion: true,
-      }),
-    );
+    const boot = update(initialModel(), Message.Booted(bootInfo));
     expect(boot.model).toMatchObject({
       page: "demo",
       date: "2026-03-10",
       loading: true,
       loadId: 1,
     });
-    expect(boot.commands?.some((command) => command.name === "LoadYear")).toBe(true);
+    expect(names(boot)).toContain("julian/LoadYear");
     const callback = update(
-      initialModel("/auth/callback"),
+      initialModel(),
       Message.Booted({
-        today: "2026-03-10",
-        connected: false,
-        width: 1200,
+        ...bootInfo,
+        href: "/auth/callback",
         theme: "light",
-        sidebarCollapsed: false,
-        fontSize: "medium",
         density: "compact",
         platform: "MacIntel",
         reducedMotion: false,
       }),
     );
-    expect(callback.commands?.some((command) => command.name === "Auth")).toBe(true);
+    expect(callback.model.href).toBe("/auth/callback");
+    expect(names(callback)).toContain("julian/Auth");
   });
   it("ignores stale loads and exposes partial-source failures", () => {
     const loading = action(seed, "refresh").model;
@@ -188,27 +173,20 @@ describe("Foldkit application lifecycle", () => {
         .model.error,
     ).toBe("Offline");
   });
-  it("interrupts only the load a newer load supersedes", () => {
-    const first = action(seed, "refresh");
-    expect(first.commands?.map((command) => command.name)).toEqual(["LoadYear"]);
-    const second = action(first.model, "refresh");
-    expect(second.commands?.map((command) => [command.name, command.args?.id])).toEqual([
-      ["LoadYear.Interrupt", first.model.loadId],
-      ["LoadYear", second.model.loadId],
-    ]);
-    expect(second.model.loadId).toBe(first.model.loadId + 1);
-    const settled = update(
-      second.model,
-      Message.FailedLoad({ id: second.model.loadId, year: 2026, error: "Offline" }),
-    ).model;
-    expect(action(settled, "refresh").commands?.map((command) => command.name)).toEqual([
-      "LoadYear",
-    ]);
+  it("supersedes a load in flight with a newer one", () => {
+    // Switch mode: the runtime interrupts the earlier run when a newer one starts.
+    expect(LoadYear.mode).toBe("switch");
+    const firstLoad = action(seed, "refresh");
+    expect(names(firstLoad)).toEqual(["julian/LoadYear"]);
+    const second = action(firstLoad.model, "refresh");
+    expect(names(second)).toEqual(["julian/LoadYear"]);
+    expect(firstArgs(second)).toMatchObject({ id: second.model.loadId });
+    expect(second.model.loadId).toBe(firstLoad.model.loadId + 1);
   });
   it("follows copied URLs and browser back/forward", () => {
     const changed = update(
       seed,
-      Message.ChangedUrl({ url: url("/demo/2027/02?day=28&details=true&view=timeline") }),
+      Message.ChangedUrl({ href: "/demo/2027/02?day=28&details=true&view=timeline" }),
     ).model;
     expect(changed).toMatchObject({
       year: 2027,
@@ -218,14 +196,14 @@ describe("Foldkit application lifecycle", () => {
       loading: true,
     });
     expect(
-      update(changed, Message.ChangedUrl({ url: url("/demo/2026?month=3&day=10") })).model.date,
+      update(changed, Message.ChangedUrl({ href: "/demo/2026?month=3&day=10" })).model.date,
     ).toBe("2026-03-10");
   });
   it("persists calendar selection without discarding data", () => {
     const hidden = update(seed, Message.ClickedCalendar({ id: "demo-work" }));
     expect(hidden.model.selectedCalendarIds).not.toContain("demo-work");
     expect(hidden.model.events).toBe(seed.events);
-    expect(hidden.commands?.[0]?.name).toBe("PersistSelection");
+    expect(names(hidden)).toEqual(["julian/PersistSelection"]);
     expect(
       update(hidden.model, Message.ClickedCalendar({ id: "demo-work" })).model.selectedCalendarIds,
     ).toContain("demo-work");
@@ -319,7 +297,7 @@ describe("writes and optimistic moves", () => {
     ).model;
     const submitting = action(typing, "submit");
     expect(submitting.model.busy).toBe(true);
-    expect(submitting.commands?.[0]?.name).toBe("MutateEvent");
+    expect(names(submitting)).toEqual(["julian/MutateEvent"]);
     expect(action(submitting.model, "close-dialog").model).toEqual(submitting.model);
     const failed = update(
       submitting.model,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarHref, resolveRoute } from "./routing";
 
-describe("Foldkit routes", () => {
+describe("routes", () => {
   it.each([
     ["/", false, "demo", 2026, "2026-03-10"],
     ["/", true, "calendar", 2026, "2026-03-10"],

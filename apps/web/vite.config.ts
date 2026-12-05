@@ -79,11 +79,6 @@ export default defineConfig({
     marketingPages(),
   ],
   define: buildDefines,
-  // Foldkit's hot-reload bridge serializes the Model to the dev server.
-  // Calendar state must stay in the browser, including during development.
-  optimizeDeps: {
-    rolldownOptions: { transform: { define: { "import.meta.hot": "undefined" } } },
-  },
   envDir: resolvePath("../.."),
   envPrefix: ["VITE_"],
   resolve: {
@@ -97,9 +92,8 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
-          // Keep the Effect services and Foldkit renderer in separate chunks.
+          // Effect, including the Effect UI renderer, gets its own chunk.
           if (id.match(/[\\/]effect[\\/]/) || id.includes("@effect/")) return "effect";
-          if (id.includes("foldkit")) return "foldkit";
           if (id.includes("@sentry") || id.includes("posthog")) return "observability";
           return "vendor";
         },

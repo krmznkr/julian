@@ -1,7 +1,4 @@
-import { Option } from "effect";
-import { type Update } from "foldkit";
-import { UrlRequest } from "foldkit/navigation";
-import { toString as urlToString, type Url } from "foldkit/url";
+import type { Command, Component } from "effect/ui";
 import {
   addDays,
   buildTimelineRows,
@@ -24,24 +21,36 @@ import {
 import { parseYearParam } from "@/lib/year-view-url";
 import { nextThemeMode } from "@/lib/theme";
 import {
-  Boot,
   Auth,
+  Boot,
   DigitTimeout,
-  Focus,
+  LeavePage,
   LoadYear,
   MoveEvent,
   MutateEvent,
   Navigate,
   OpenExternal,
-  Overlay,
   PersistSelection,
   Preference,
   RevealDate,
   RevealTimeline,
   SaveSidebar,
   TourTick,
+  focusRef,
 } from "./commands";
-import { CalendarPorts } from "./services";
+import {
+  CommandSearch,
+  ConfirmDelete,
+  DialogClose,
+  DrawerConnect,
+  EventSearch,
+  EventTitle,
+  MainContent,
+  MoveDate,
+  TimelineBar,
+  YearApplication,
+  type FocusTarget,
+} from "./refs";
 import {
   Message,
   canModify,
@@ -57,45 +66,63 @@ import {
 import { calendarHref, resolveRoute } from "./routing";
 import { commandMatches } from "./command-palette";
 
-export type Result = Update.Return<Model, Message, CalendarPorts>;
+type Services =
+  | Auth
+  | Boot
+  | LeavePage
+  | LoadYear
+  | MoveEvent
+  | MutateEvent
+  | Navigate
+  | OpenExternal
+  | PersistSelection
+  | Preference
+  | SaveSidebar;
+export type AppCommand = Command.Command<Message | Component.Noop, Services>;
+/** What a transition returns: the next Model and the Commands it issues. */
+export type Result = { readonly model: Model; readonly commands?: ReadonlyArray<AppCommand> };
+
 // The grid's last column: December, then the next year's preview months.
 const LAST_COLUMN = 11 + NEXT_YEAR_PREVIEW_MONTHS;
 const cellFor = (date: string) => ({
   month: Number(date.slice(5, 7)) - 1,
   day: Number(date.slice(8, 10)),
 });
-// A load still in flight is superseded: stop it so it does not keep calling
-// Google for a year nobody is looking at. Its result would be dropped anyway by
-// the id check in SucceededLoad and FailedLoad.
+// LoadYear runs in switch mode, so a load still in flight is interrupted and
+// stops calling Google for a year nobody is looking at. Its result would be
+// dropped anyway by the id check in SucceededLoad and FailedLoad.
 const loadYear = (model: Model, reset = false): Result => ({
   model: { ...model, loading: true, error: null, loadId: model.loadId + 1 },
   commands: [
-    ...(model.loading ? [LoadYear.Interrupt({ id: model.loadId }, () => Message.Completed())] : []),
-    LoadYear({ year: model.year, id: model.loadId + 1, demo: model.page === "demo", reset }),
+    LoadYear.make({ year: model.year, id: model.loadId + 1, demo: model.page === "demo", reset }),
   ],
 });
-const overlay = (model: Model, dialog: Dialog, focus?: string): Result => ({
+const navigate = (href: string, replace: boolean): AppCommand => Navigate.make({ href, replace });
+const leave = (href: string): AppCommand => LeavePage.make({ href });
+const dialogFocus: Readonly<Record<Dialog, FocusTarget>> = {
+  none: YearApplication,
+  create: EventTitle,
+  edit: EventTitle,
+  move: MoveDate,
+  delete: ConfirmDelete,
+  commands: CommandSearch,
+  calendars: DrawerConnect,
+  help: DialogClose,
+  settings: DialogClose,
+};
+// The dialog itself opens and closes from the Model; this moves focus into it,
+// or back out to `target` ("none" leaves focus where it is).
+const overlay = (
+  model: Model,
+  dialog: Dialog,
+  target: FocusTarget | "none" = dialogFocus[dialog],
+): Result => ({
   model: { ...model, dialog, busy: false, dialogError: null, commandQuery: "" },
   commands: [
-    Overlay({
-      kind: dialog,
-      focus:
-        focus ??
-        (dialog === "none"
-          ? "#year-application"
-          : dialog === "create" || dialog === "edit"
-            ? "#event-title"
-            : dialog === "move"
-              ? "#move-date"
-              : dialog === "delete"
-                ? "#confirm-delete"
-                : dialog === "commands"
-                  ? "#command-search"
-                  : dialog === "calendars"
-                    ? "#drawer-connect"
-                    : "#dialog-close"),
-    }),
-    ...(dialog === "none" && model.details ? [RevealDate({ date: model.date, focus: false })] : []),
+    ...(target === "none" ? [] : [focusRef(target, true)]),
+    ...(dialog === "none" && model.details
+      ? [RevealDate.make({ date: model.date, focus: false })]
+      : []),
   ],
 });
 const navigateTo = (
@@ -133,10 +160,10 @@ const navigateTo = (
     model: { ...pending.model, selectedKey: selected ? eventKey(selected) : null },
     commands: [
       ...(pending.commands ?? []),
-      Navigate({ href: calendarHref(next), replace, external: false }),
+      navigate(calendarHref(next), replace),
       ...(mode === "grid"
-        ? [RevealDate({ date, focus: true })]
-        : [RevealTimeline({ index: next.timelineStart, focus: true })]),
+        ? [RevealDate.make({ date, focus: true })]
+        : [RevealTimeline.make({ index: next.timelineStart, focus: true })]),
     ],
   };
 };
@@ -159,7 +186,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
   if (route.page === "callback")
     return {
       model: next,
-      commands: model.page === "callback" ? [] : [Auth({ operation: "callback" })],
+      commands: model.page === "callback" ? [] : [Auth.make({ operation: "callback" })],
     };
   if (route.page !== "calendar" && route.page !== "demo")
     return {
@@ -167,7 +194,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
       commands:
         route.page === "signed-out" &&
         new URL(href, "https://julian.invalid").pathname !== `/${route.year}`
-          ? [Navigate({ href: calendarHref(next), replace: true, external: false })]
+          ? [navigate(calendarHref(next), true)]
           : [],
     };
   const loaded = changed || !model.hydrated ? loadYear(next) : { model: next, commands: [] };
@@ -183,19 +210,16 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
       ...(loaded.commands ?? []),
       ...(url.pathname !== canonical ||
       (!url.searchParams.has("month") && !url.searchParams.has("day"))
-        ? [Navigate({ href: calendarHref(next), replace: true, external: false })]
+        ? [navigate(calendarHref(next), true)]
         : []),
       ...(route.mode === "grid"
-        ? [RevealDate({ date: route.date, focus: true })]
-        : [RevealTimeline({ index: next.timelineStart, focus: true })]),
+        ? [RevealDate.make({ date: route.date, focus: true })]
+        : [RevealTimeline.make({ index: next.timelineStart, focus: true })]),
     ],
   };
 };
 
-export const init = (url: Url): Result => ({
-  model: initialModel(url.pathname === "/auth/callback" ? url.pathname : urlToString(url)),
-  commands: [Boot()],
-});
+export const init = (): Result => ({ model: initialModel(), commands: [Boot.make()] });
 
 const moveEvent = (model: Model, key: string, date: string): Result => {
   const before = model.events.find((event) => eventKey(event) === key);
@@ -226,7 +250,7 @@ const moveEvent = (model: Model, key: string, date: string): Result => {
     },
     commands: [
       ...(closed.commands ?? []),
-      MoveEvent({ id, before, date, demo: model.page === "demo", fail: model.failNextMove }),
+      MoveEvent.make({ id, before, date, demo: model.page === "demo", fail: model.failNextMove }),
     ],
   };
 };
@@ -250,7 +274,7 @@ const startMutation = (model: Model): Result => {
   return {
     model: { ...model, busy: true, dialogError: null },
     commands: [
-      MutateEvent({
+      MutateEvent.make({
         year: model.year,
         demo: model.page === "demo",
         operation: model.dialog,
@@ -302,7 +326,7 @@ const action = (model: Model, name: string): Result => {
         : {
             model: { ...model, sidebarCollapsed: !model.sidebarCollapsed },
             commands: [
-              SaveSidebar({ demo: model.page === "demo", collapsed: !model.sidebarCollapsed }),
+              SaveSidebar.make({ demo: model.page === "demo", collapsed: !model.sidebarCollapsed }),
             ],
           };
     case "calendars":
@@ -332,19 +356,22 @@ const action = (model: Model, name: string): Result => {
     case "clear-search":
       return {
         model: { ...model, query: "" },
-        commands: [Focus({ selector: "#year-application" })],
+        commands: [focusRef(YearApplication)],
       };
     case "theme": {
       const theme = nextThemeMode(model.theme);
-      return { model: { ...model, theme }, commands: [Preference({ key: "theme", value: theme })] };
+      return {
+        model: { ...model, theme },
+        commands: [Preference.make({ key: "theme", value: theme })],
+      };
     }
     case "connect":
       return {
         model: { ...model, connecting: true, error: null },
-        commands: [Auth({ operation: "connect" })],
+        commands: [Auth.make({ operation: "connect" })],
       };
     case "logout":
-      return { model, commands: [Auth({ operation: "logout" })] };
+      return { model, commands: [Auth.make({ operation: "logout" })] };
     case "dismiss-error":
       return { model: { ...model, error: null } };
     case "fail-next":
@@ -353,14 +380,14 @@ const action = (model: Model, name: string): Result => {
       return {
         model,
         commands: [
-          OpenExternal({
+          OpenExternal.make({
             href: `https://calendar.google.com/calendar/u/0/r/day/${model.year}/${Number(model.date.slice(5, 7))}/${Number(model.date.slice(8, 10))}`,
           }),
         ],
       };
     case "open-event":
       return event?.htmlLink
-        ? { model, commands: [OpenExternal({ href: event.htmlLink })] }
+        ? { model, commands: [OpenExternal.make({ href: event.htmlLink })] }
         : event?.calendarId === "__google_tasks__"
           ? action(model, "open-day")
           : { model };
@@ -382,7 +409,7 @@ const action = (model: Model, name: string): Result => {
         ? { model: { ...model, tourRunning: false, tour: 0 } }
         : {
             model: { ...model, tourRunning: true },
-            commands: [TourTick({ step: 1, millis: 300 })],
+            commands: [TourTick.make({ step: 1, millis: 300 })],
           };
     default:
       return { model };
@@ -395,7 +422,7 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   if (area === "search") return key === "Escape" ? action(model, "clear-search") : { model };
   if (area === "input") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "/")
-    return { ...overlay(model, "none", "#event-search"), model: { ...model, dialog: "none" } };
+    return { ...overlay(model, "none", EventSearch), model: { ...model, dialog: "none" } };
   if (mod && lower === "k") return action(model, "commands");
   if (model.dialog !== "none") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "Escape") return navigateTo(model, model.date, false);
@@ -428,7 +455,7 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       return next
         ? {
             model: { ...model, timelineKey: next, selectedKey: next },
-            commands: [Focus({ selector: `[data-timeline-key="${next}"]` })],
+            commands: [focusRef(TimelineBar.at(next))],
           }
         : { model };
     }
@@ -519,15 +546,16 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
           );
     return {
       model: { ...target.model, digits: result.nextBuffer, digitKind: kind, digitId: base.digitId },
-      commands: [...(target.commands ?? []), DigitTimeout({ id: base.digitId })],
+      commands: [...(target.commands ?? []), DigitTimeout.make({ id: base.digitId })],
     };
   }
   return { model };
 };
 
 export const update = (model: Model, message: Message): Result =>
-  Message.match<Result>(message, {
+  Message.match(message, {
     Booted: ({
+      href,
       today,
       connected,
       width,
@@ -550,7 +578,7 @@ export const update = (model: Model, message: Message): Result =>
           platform,
           reducedMotion,
         },
-        model.href,
+        href,
         connected,
       );
       const autoplay = entered.model.page === "demo" && width >= 1024 && !reducedMotion;
@@ -562,32 +590,26 @@ export const update = (model: Model, message: Message): Result =>
         },
         commands: [
           ...(entered.commands ?? []),
-          Preference({ key: "theme", value: theme }),
-          ...(autoplay ? [TourTick({ step: 1, millis: 300 })] : []),
+          Preference.make({ key: "theme", value: theme }),
+          ...(autoplay ? [TourTick.make({ step: 1, millis: 300 })] : []),
         ],
       };
     },
-    ChangedUrl: ({ url }) => enterRoute(model, urlToString(url), model.page === "calendar"),
-    ClickedLink: ({ request }) =>
-      UrlRequest.match<Result>(request, {
-        Internal: ({ url }) =>
-          Option.getOrNull(url.hash) === "main-content"
-            ? { model, commands: [Focus({ selector: "#main-content" })] }
-            : {
-                model,
-                commands: [
-                  Navigate({
-                    href: urlToString(url),
-                    replace: false,
-                    external: ["/home", "/privacy", "/terms"].includes(url.pathname),
-                  }),
-                ],
-              },
-        External: ({ href }) => ({
-          model,
-          commands: [Navigate({ href, replace: false, external: true })],
-        }),
-      }),
+    ChangedUrl: ({ href }) => enterRoute(model, href, model.page === "calendar"),
+    ClickedLink: ({ href, internal }) => {
+      if (!internal) return { model, commands: [leave(href)] };
+      const url = new URL(href, "https://julian.invalid");
+      if (url.hash === "#main-content") return { model, commands: [focusRef(MainContent)] };
+      // The marketing pages are prerendered HTML outside the app.
+      return {
+        model,
+        commands: [
+          ["/home", "/privacy", "/terms"].includes(url.pathname)
+            ? leave(href)
+            : navigate(href, false),
+        ],
+      };
+    },
     SucceededLoad: ({ id, year, calendars, events, selectedCalendarIds, failures }) => {
       if (id !== model.loadId || year !== model.year) return { model };
       const merged = events.map((event) => {
@@ -613,7 +635,7 @@ export const update = (model: Model, message: Message): Result =>
         : undefined;
       return {
         model: { ...next, selectedKey: selected ? eventKey(selected) : null },
-        commands: model.mode === "grid" ? [RevealDate({ date: model.date, focus: true })] : [],
+        commands: model.mode === "grid" ? [RevealDate.make({ date: model.date, focus: true })] : [],
       };
     },
     FailedLoad: ({ id, year, error }) =>
@@ -674,7 +696,7 @@ export const update = (model: Model, message: Message): Result =>
       return {
         model: { ...model, selectedCalendarIds: selected },
         commands: [
-          PersistSelection({
+          PersistSelection.make({
             demo: model.page === "demo",
             available: model.calendars.map((calendar) => calendar.id),
             selected,
@@ -692,7 +714,7 @@ export const update = (model: Model, message: Message): Result =>
         timelineStart: windowStartIndex(zoom, parseDateInput(model.date), model.year),
       },
       commands: [
-        RevealTimeline({
+        RevealTimeline.make({
           index: windowStartIndex(zoom, parseDateInput(model.date), model.year),
           focus: false,
         }),
@@ -700,7 +722,7 @@ export const update = (model: Model, message: Message): Result =>
     }),
     ChangedSetting: ({ field, value }) => ({
       model: { ...model, [field]: value },
-      commands: [Preference({ key: `julian.settings.${field}`, value })],
+      commands: [Preference.make({ key: `julian.settings.${field}`, value })],
     }),
     PressedKey: (key) => pressedKey({ ...model, tourRunning: false }, key),
     ElapsedDigits: ({ id }) => {
@@ -772,10 +794,7 @@ export const update = (model: Model, message: Message): Result =>
           }
         : { model };
     },
-    StartedDrag: ({ key }) => ({ model: { ...model, dragKey: key } }),
-    DroppedEvent: ({ date }) =>
-      model.dragKey ? moveEvent({ ...model, dragKey: null }, model.dragKey, date) : { model },
-    EndedDrag: () => ({ model: { ...model, dragKey: null } }),
+    DroppedEvent: ({ key, date }) => moveEvent(model, key, date),
     ChangedViewport: ({ width }) =>
       width >= 768 && model.dialog === "calendars"
         ? overlay({ ...model, width }, "none")
@@ -789,21 +808,19 @@ export const update = (model: Model, message: Message): Result =>
     ChangedPrint: ({ printing }) => ({ model: { ...model, printing } }),
     ChangedSystemTheme: () =>
       model.theme === "system"
-        ? { model, commands: [Preference({ key: "theme", value: "system" })] }
+        ? { model, commands: [Preference.make({ key: "theme", value: "system" })] }
         : { model },
     SucceededAuth: () =>
       model.page === "callback"
         ? {
             model: { ...model, status: "Connected to Google." },
-            commands: [
-              Navigate({ href: `/${model.today.slice(0, 4)}`, replace: true, external: true }),
-            ],
+            commands: [leave(`/${model.today.slice(0, 4)}`)],
           }
         : { model },
     FailedAuth: ({ error }) => ({ model: { ...model, error, connecting: false, loading: false } }),
     LoggedOut: () => ({
-      model: { ...model, page: "signed-out", events: [], calendars: [], pending: [] },
-      commands: [Navigate({ href: "/", replace: true, external: true })],
+      model: { ...model, page: "signed-out" as const, events: [], calendars: [], pending: [] },
+      commands: [leave("/")],
     }),
     AdvancedTour: ({ step }) => {
       if (!model.tourRunning || model.page !== "demo") return { model };
@@ -811,31 +828,30 @@ export const update = (model: Model, message: Message): Result =>
         const next = navigateTo({ ...model, tour: 1 }, model.today, true);
         return {
           ...next,
-          commands: [...(next.commands ?? []), TourTick({ step: 2, millis: 4000 })],
+          commands: [...(next.commands ?? []), TourTick.make({ step: 2, millis: 4000 })],
         };
       }
       if (step === 2) {
         const next = overlay({ ...model, tour: 2, titleInput: "Dinner with friends" }, "create");
         return {
           ...next,
-          commands: [...(next.commands ?? []), TourTick({ step: 20, millis: 1500 })],
+          commands: [...(next.commands ?? []), TourTick.make({ step: 20, millis: 1500 })],
         };
       }
       if (step === 20) {
         const next = startMutation(model);
         return {
           ...next,
-          commands: [...(next.commands ?? []), TourTick({ step: 3, millis: 2000 })],
+          commands: [...(next.commands ?? []), TourTick.make({ step: 3, millis: 2000 })],
         };
       }
       if (step === 3) {
         const next = overlay({ ...model, tour: 3 }, "commands");
         return {
           ...next,
-          commands: [...(next.commands ?? []), TourTick({ step: 4, millis: 3500 })],
+          commands: [...(next.commands ?? []), TourTick.make({ step: 4, millis: 3500 })],
         };
       }
       return overlay({ ...model, tour: 0, tourRunning: false }, "none");
     },
-    Completed: () => ({ model }),
   });

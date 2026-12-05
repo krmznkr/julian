@@ -5,11 +5,11 @@ import { MAX_YEAR, MIN_YEAR } from "@/year-view/constants";
 export type YearViewMode = "grid" | "timeline";
 
 export type YearViewSearch = {
-  month?: number;
-  day?: number;
-  details?: boolean;
+  month?: number | undefined;
+  day?: number | undefined;
+  details?: boolean | undefined;
   /** Absent means the grid, so existing links keep their meaning. */
-  view?: "timeline";
+  view?: "timeline" | undefined;
 };
 
 export function parseYearViewSearch(raw: Record<string, unknown>): YearViewSearch {
