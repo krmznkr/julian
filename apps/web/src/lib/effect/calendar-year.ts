@@ -3,6 +3,9 @@ import { Effect } from "effect";
 import { resolveSelectedCalendarIds } from "@/lib/calendar-selection";
 import type { AppError, GoogleApiFailure } from "@julian/google/errors";
 import {
+  endOfYearView,
+  startOfYear,
+  toDateInputValue,
   toUtcDateOnly,
   TASKS_CALENDAR_COLOR,
   TASKS_CALENDAR_ID,
@@ -63,8 +66,9 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (year: 
   // this failure stays in the error channel.
   const calendars = yield* calendarApi.listCalendars;
 
-  const startDate = new Date(year, 0, 1);
-  const endDate = new Date(year + 1, 0, 1);
+  // The year plus the next year's first months, which the grid shows after December.
+  const startDate = startOfYear(year);
+  const endDate = endOfYearView(year);
 
   const perCalendar = yield* Effect.forEach(
     calendars,
@@ -118,6 +122,8 @@ const loadTaskEvents = (
 ): Effect.Effect<Pick<YearData, "events" | "failures">, GoogleApiFailure> =>
   Effect.gen(function* () {
     const lists = yield* tasksApi.listTaskLists;
+    const first = `${year}-01-01`;
+    const last = toDateInputValue(endOfYearView(year));
 
     const perList = yield* Effect.forEach(
       lists,
@@ -153,7 +159,7 @@ const loadTaskEvents = (
           },
         ];
       })
-      .filter((event) => Number(event.start.slice(0, 4)) === year);
+      .filter((event) => event.start >= first && event.start < last);
     return {
       events,
       failures: perList.flatMap((result) => (result.failure === undefined ? [] : [result.failure])),

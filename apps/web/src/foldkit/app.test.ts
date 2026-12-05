@@ -243,6 +243,31 @@ describe("keyboard and dialog behavior", () => {
     ["PageDown", "2026-03-17"],
     ["PageUp", "2026-03-03"],
   ])("moves focus with %s", (value, date) => expect(key(seed, value).model.date).toBe(date));
+  it("steps from December into the next year's January, which the grid previews", () => {
+    const december = { ...seed, date: "2026-12-31", firstMonth: 8, lastMonth: 14 };
+    const next = key(december, "ArrowRight");
+    expect(next.model.date).toBe("2027-01-31");
+    expect(next.model.year).toBe(2027);
+    expect(next.model.loading).toBe(true);
+    expect(key({ ...seed, date: "2026-01-31" }, "ArrowLeft").model.date).toBe("2025-12-31");
+    expect(key({ ...seed, date: "2026-11-30" }, "ArrowRight", { shift: true }).model.date).toBe(
+      "2027-02-28",
+    );
+  });
+  it("opens an event from the preview months in its own year", () => {
+    const preview = {
+      ...seed.events[0]!,
+      id: "preview",
+      start: "2027-02-03",
+      end: "2027-02-04",
+    };
+    const result = update(
+      { ...seed, events: [...seed.events, preview] },
+      Message.ClickedEvent({ key: eventKey(preview) }),
+    );
+    expect(result.model.date).toBe("2027-02-03");
+    expect(result.model.selectedKey).toBe(eventKey(preview));
+  });
   it("supports modifier navigation and day/month typeahead", () => {
     expect(key(seed, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
     expect(key(seed, "ArrowRight", { alt: true }).model.year).toBe(2027);

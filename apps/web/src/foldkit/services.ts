@@ -3,7 +3,10 @@ import { GoogleAuth } from "@julian/google/google-auth";
 import { Navigation } from "@julian/google/navigation";
 import {
   addDays,
+  endOfYearView,
+  getEventBounds,
   isWritableCalendar,
+  startOfNextYear,
   parseDateInput,
   toDateInputValue,
   type CalendarEvent,
@@ -67,17 +70,29 @@ export const browserPortsLayer = Layer.effect(
     const store = yield* Ref.make<Readonly<Record<number, readonly CalendarEvent[]>>>({});
     const hidden = yield* Ref.make<readonly string[]>([]);
     const nextId = yield* Ref.make(0);
+    const storedYear = (year: number) =>
+      Effect.gen(function* () {
+        const all = yield* Ref.get(store);
+        const events = all[year] ?? buildDemoYear(year, today).events;
+        if (!all[year]) yield* Ref.update(store, (current) => ({ ...current, [year]: events }));
+        return events;
+      });
     const source: YearViewDataSource = {
       load: (year) =>
         Effect.gen(function* () {
-          const all = yield* Ref.get(store);
-          const seed = buildDemoYear(year, today);
-          const events = all[year] ?? seed.events;
-          if (!all[year]) yield* Ref.update(store, (current) => ({ ...current, [year]: events }));
+          const events = yield* storedYear(year);
+          const next = yield* storedYear(year + 1);
+          const previewStart = startOfNextYear(year);
+          const previewEnd = endOfYearView(year);
+          const preview = next.filter((event) => {
+            const start = getEventBounds(event)?.start;
+            return start !== undefined && start >= previewStart && start < previewEnd;
+          });
           const excluded = yield* Ref.get(hidden);
+          const seed = buildDemoYear(year, today);
           return {
             calendars: seed.calendars,
-            events,
+            events: [...events, ...preview],
             failures: [],
             selectedCalendarIds: seed.calendars
               .map((calendar) => calendar.id)
@@ -134,7 +149,7 @@ export const browserPortsLayer = Layer.effect(
         Effect.gen(function* () {
           const id = yield* Ref.getAndUpdate(nextId, (value) => value + 1);
           const year = Number(input.date.slice(0, 4));
-          const existing = yield* source.load(year);
+          const existing = yield* storedYear(year);
           const event: CalendarEvent = {
             id: `demo-local-${id}`,
             calendarId: calendar.id,
@@ -148,7 +163,7 @@ export const browserPortsLayer = Layer.effect(
           };
           yield* Ref.update(store, (current) => ({
             ...current,
-            [year]: [...existing.events, event],
+            [year]: [...existing, event],
           }));
           return event;
         }),

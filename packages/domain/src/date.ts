@@ -79,6 +79,20 @@ export function startOfNextYear(year: number) {
   return new Date(year + 1, 0, 1, 0, 0, 0, 0);
 }
 
+/** Months of the following year the year grid shows after December. */
+export const NEXT_YEAR_PREVIEW_MONTHS = 3;
+
+/** Exclusive end of what a year view loads: its year plus the next year's preview months. */
+export function endOfYearView(year: number) {
+  return new Date(year + 1, NEXT_YEAR_PREVIEW_MONTHS, 1, 0, 0, 0, 0);
+}
+
+/** Whether an event occupies any part of the calendar year. */
+export function overlapsYear(event: Pick<CalendarEvent, "start" | "end" | "allDay">, year: number) {
+  const bounds = getEventBounds(event);
+  return bounds !== null && bounds.start < startOfNextYear(year) && bounds.end > startOfYear(year);
+}
+
 /** Move an all-day span without turning DST transitions into shorter days. */
 export function moveAllDayDates(
   event: Pick<CalendarEvent, "start" | "end">,

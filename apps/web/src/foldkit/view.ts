@@ -17,7 +17,7 @@ import {
 import { modKeyLabel } from "@/year-view/year-grid-keyboard";
 import { nextThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { Message, visibleEvents, type Model } from "./model";
+import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, monthName, type Builder } from "./html";
 import { dayDetails, dialogView } from "./dialogs";
 import { gridView } from "./grid-view";
@@ -277,7 +277,7 @@ const topBarActions = (model: Model, h: Builder) => [
 ];
 
 const search = (model: Model, h: Builder) => {
-  const count = visibleEvents(model).length;
+  const count = visibleYearEventCount(model);
   return h.div(
     [h.Class("relative flex items-center"), h.Role("search")],
     [

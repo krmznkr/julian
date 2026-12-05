@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { Dom, Subscription } from "foldkit";
-import { toDateInputValue } from "@julian/domain";
+import { NEXT_YEAR_PREVIEW_MONTHS, toDateInputValue } from "@julian/domain";
 import { Message, type Model } from "./model";
 
 const keys = new Set([
@@ -95,7 +95,10 @@ export const gridScroll = (event: Event): Option.Option<Message> => {
   return Option.some(
     Message.ScrolledGrid({
       first,
-      last: Math.min(11, first + Math.ceil(root.clientWidth / (width + 4)) + 2),
+      last: Math.min(
+        11 + NEXT_YEAR_PREVIEW_MONTHS,
+        first + Math.ceil(root.clientWidth / (width + 4)) + 2,
+      ),
     }),
   );
 };

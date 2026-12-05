@@ -113,11 +113,10 @@ type TimedSeed = {
 
 type Seed = AllDaySeed | TimedSeed;
 
-function toCalendarEvent(seed: Seed, index: number): CalendarEvent | null {
+function toCalendarEvent(seed: Seed, id: string): CalendarEvent | null {
   const calendar = CALENDARS_BY_ID.get(seed.calendarId);
   if (!calendar) return null;
 
-  const id = `demo-${index}`;
   if (seed.kind === "all-day") {
     return normalizeEvent(
       {
@@ -242,7 +241,9 @@ function buildSeeds(year: number, today: Date): Seed[] {
     overnight(PERSONAL, "Perseids · out at the lake", near(6), 21, 30, 8),
   ];
 
-  return [...seasonal, ...thisWeek];
+  // Only the year that contains today gets them, so a neighbouring year's
+  // preview months never show a second copy.
+  return today.getFullYear() === year ? [...seasonal, ...thisWeek] : seasonal;
 }
 
 export function buildDemoYear(
@@ -250,7 +251,7 @@ export function buildDemoYear(
   today = new Date(),
 ): { calendars: CalendarSummary[]; events: CalendarEvent[] } {
   const events = buildSeeds(year, today)
-    .map((seed, index) => toCalendarEvent(seed, index))
+    .map((seed, index) => toCalendarEvent(seed, `demo-${year}-${index}`))
     .filter((event): event is CalendarEvent => event !== null);
 
   return { calendars: DEMO_CALENDARS, events };
