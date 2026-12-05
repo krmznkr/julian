@@ -3,8 +3,10 @@ import { UiSchema } from "effect/ui";
 import {
   buildEventKey,
   buildMonthSegments,
+  INITIAL_YEAR_VIEW_COLUMNS,
   isWritableCalendar,
   overlapsYear,
+  startOfColumn,
 } from "@julian/domain";
 
 // Google adapters may include an explicit undefined for optional wire fields.
@@ -86,6 +88,12 @@ export const Model = Schema.Struct({
   width: Schema.Number,
   firstMonth: Schema.Number,
   lastMonth: Schema.Number,
+  // Month columns loaded from January of `year`: 12 is the next January.
+  columns: Schema.Number,
+  // Whether more columns are on their way, or failed until the next load.
+  extending: Schema.Literals(["idle", "loading", "failed"]),
+  // The timeline sits near its right edge, so finished loads should extend it.
+  timelineNearEnd: Schema.Boolean,
   printing: Schema.Boolean,
   theme: Schema.Literals(["system", "light", "dark"]),
   fontSize: Schema.String,
@@ -169,6 +177,21 @@ export const Message = UiSchema.TaggedEnum({
     failures: Schema.Array(Failure),
   },
   FailedLoad: { id: Schema.Number, year: Schema.Number, error: Schema.String },
+  // Months the grid appends when scrolling reaches its end; `id` is the load they extend.
+  SucceededExtend: {
+    id: Schema.Number,
+    year: Schema.Number,
+    from: Schema.Number,
+    to: Schema.Number,
+    events: Schema.Array(Event),
+    failures: Schema.Array(Failure),
+  },
+  FailedExtend: {
+    id: Schema.Number,
+    year: Schema.Number,
+    from: Schema.Number,
+    error: Schema.String,
+  },
   ClickedAction: { action: Action },
   ChangedField: {
     field: Schema.Literals(["query", "commandQuery", "titleInput", "yearInput", "moveDate"]),
@@ -206,6 +229,8 @@ export const Message = UiSchema.TaggedEnum({
   DroppedEvent: { key: Schema.String, date: Schema.String },
   ChangedViewport: { width: Schema.Number },
   ScrolledGrid: { first: Schema.Number, last: Schema.Number },
+  // Whether the timeline is scrolled within a screen of its right edge.
+  ScrolledTimeline: { nearEnd: Schema.Boolean },
   ChangedPrint: { printing: Schema.Boolean },
   ChangedSystemTheme: { dark: Schema.Boolean },
   SucceededAuth: {},
@@ -230,9 +255,13 @@ export const visibleEvents = (model: Model) =>
         .toLowerCase()
         .includes(model.query.trim().toLowerCase()),
   );
-// Loads also carry the next year's preview months; counts cover the year itself.
+// Loads also carry the months after December; counts cover the year itself.
 export const visibleYearEventCount = (model: Model) =>
   visibleEvents(model).filter((event) => overlapsYear(event, model.year)).length;
+/** The months the timeline spans: the year's twelve, then those loaded after it (not in print). */
+export const timelineColumns = (model: Model) => (model.printing ? 12 : model.columns);
+/** Where the timeline stops: the first day after its last month. */
+export const timelineEnd = (model: Model) => startOfColumn(model.year, timelineColumns(model));
 export const eventsForDate = (model: Model): readonly Event[] => {
   const visible = visibleEvents(model);
   const segments =
@@ -276,6 +305,9 @@ export const initialModel = (href = ""): Model => ({
   width: 1024,
   firstMonth: 0,
   lastMonth: 11,
+  columns: INITIAL_YEAR_VIEW_COLUMNS,
+  extending: "idle",
+  timelineNearEnd: false,
   printing: false,
   theme: "system",
   fontSize: "medium",

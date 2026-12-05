@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight } from "lucide";
 import {
   buildTimelineRows,
+  columnMonth,
   dateFromDayIndex,
   dayIndexInYear,
-  daysInYear,
+  startOfColumn,
   eventCalendarSpanDays,
   formatDateRange,
   parseDateInput,
@@ -22,7 +23,7 @@ import {
   timelineReserveDays,
 } from "@/year-view/timeline-layout";
 import { cn } from "@/lib/utils";
-import { Message, visibleEvents, type Model } from "./model";
+import { Message, timelineColumns, timelineEnd, visibleEvents, type Model } from "./model";
 import { act, highlighted, monthName, type Builder } from "./html";
 import { icon } from "./icons";
 import { TimelineBar as TimelineBarRef, TimelineScroller } from "./refs";
@@ -116,35 +117,40 @@ const toolbar = (model: Model, rangeLabel: string, h: Builder) =>
         ),
     );
 
+const columnStarts = (year: number, columns: number) =>
+  Array.from({ length: columns }, (_, column) => ({
+    ...columnMonth(year, column),
+    index: dayIndexInYear(startOfColumn(year, column), year),
+  }));
+
 /** Month names, then day numbers or week ticks when there is room for them. */
 const header = (
   year: number,
+  columns: number,
   dayWidth: number,
   todayIndex: number | null,
   compact: boolean,
   h: Builder,
 ) => {
-  const days = Array.from({ length: daysInYear(year) }, (_, index) =>
-    dateFromDayIndex(year, index),
+  const days = Array.from(
+    { length: dayIndexInYear(startOfColumn(year, columns), year) },
+    (_, index) => dateFromDayIndex(year, index),
   );
   const showDays = dayWidth >= 18;
   const showWeeks = !showDays && dayWidth * 7 >= 22;
-  const months = Array.from({ length: 12 }, (_, month) => {
+  const months = columnStarts(year, columns).map(({ year: monthYear, month, index }) => {
     const name = monthName(month);
-    const length = new Date(year, month + 1, 0).getDate();
+    const length = new Date(monthYear, month + 1, 0).getDate();
     return h.div
       .class("absolute top-0 h-full border-l border-foreground/25")
-      .style({
-        left: dayCalc(dayIndexInYear(new Date(year, month, 1), year)),
-        width: dayCalc(length),
-      })
+      .style({ left: dayCalc(index), width: dayCalc(length) })
       .children(
         h.span
           .class(
             "timeline-sticky-label sticky inline-block truncate px-1.5 pt-1 text-xs font-semibold text-foreground",
           )
           .children(
-            `${dayWidth * length >= 96 ? name : name.slice(0, 3)}${dayWidth * length >= 120 ? ` ${year}` : ""}`,
+            `${dayWidth * length >= 96 ? name : name.slice(0, 3)}${dayWidth * length >= 120 || monthYear !== year ? ` ${monthYear}` : ""}`,
           ),
       );
   });
@@ -214,7 +220,13 @@ const header = (
     );
 };
 
-const gridLines = (year: number, dayWidth: number, todayIndex: number | null, h: Builder) => {
+const gridLines = (
+  year: number,
+  columns: number,
+  dayWidth: number,
+  todayIndex: number | null,
+  h: Builder,
+) => {
   const saturdayIndex = (6 - new Date(year, 0, 1).getDay() + 7) % 7;
   const showDayLines = dayWidth >= 8;
   return h.div
@@ -222,7 +234,7 @@ const gridLines = (year: number, dayWidth: number, todayIndex: number | null, h:
     .class("timeline-grid pointer-events-none absolute inset-y-0")
     .style({
       left: "var(--label-w)",
-      width: dayCalc(daysInYear(year)),
+      width: dayCalc(dayIndexInYear(startOfColumn(year, columns), year)),
       backgroundImage:
         showDayLines &&
         [
@@ -233,10 +245,8 @@ const gridLines = (year: number, dayWidth: number, todayIndex: number | null, h:
       backgroundPosition: showDayLines && `0 0, ${dayCalc(saturdayIndex)} 0`,
     })
     .children(
-      Array.from({ length: 12 }, (_, month) =>
-        h.span
-          .class("absolute inset-y-0 w-px bg-foreground/25")
-          .style({ left: dayCalc(dayIndexInYear(new Date(year, month, 1), year)) }),
+      columnStarts(year, columns).map(({ index }) =>
+        h.span.class("absolute inset-y-0 w-px bg-foreground/25").style({ left: dayCalc(index) }),
       ),
       todayIndex !== null &&
         h.span
@@ -377,13 +387,16 @@ export const timelineView = (model: Model, h: Builder) => {
     320,
     model.width - (model.width >= 768 && !model.sidebarCollapsed ? SIDEBAR_WIDTH : 0),
   );
-  const totalDays = daysInYear(model.year);
+  const columns = timelineColumns(model);
+  const end = timelineEnd(model);
+  const totalDays = dayIndexInYear(end, model.year);
   const labelWidth = timelineLabelWidth(viewportWidth);
   // Phones have no room for a name column; each row names its calendar above its bars.
   const compact = labelWidth === 0;
   const dayWidth = timelineDayWidth(viewportWidth, model.zoom, model.year);
   const today = parseDateInput(model.today);
-  const todayIndex = today.getFullYear() === model.year ? dayIndexInYear(today, model.year) : null;
+  const todayDay = dayIndexInYear(today, model.year);
+  const todayIndex = todayDay >= 0 && todayDay < totalDays ? todayDay : null;
   const rows = buildTimelineRows(
     visibleEvents(model),
     model.calendars
@@ -391,16 +404,17 @@ export const timelineView = (model: Model, h: Builder) => {
       .filter((id) => model.selectedCalendarIds.includes(id)),
     model.year,
     (event) => timelineReserveDays(event.title, eventCalendarSpanDays(event), dayWidth),
+    end,
   );
   const start = model.timelineStart;
-  const end = Math.min(
+  const last = Math.min(
     totalDays - 1,
     dayIndexInYear(
       shiftTimelineWindow(model.zoom, dateFromDayIndex(model.year, start), 1),
       model.year,
     ) - 1,
   );
-  const rangeLabel = formatTimelineRange(model.year, start, end);
+  const rangeLabel = formatTimelineRange(model.year, start, last);
   const bars = rows.flatMap((row) => row.bars);
   const tabStopKey =
     model.timelineKey !== null && bars.some((bar) => bar.key === model.timelineKey)
@@ -435,11 +449,11 @@ export const timelineView = (model: Model, h: Builder) => {
               "--timeline-days": String(totalDays),
             })
             .children(
-              header(model.year, dayWidth, todayIndex, compact, h),
+              header(model.year, columns, dayWidth, todayIndex, compact, h),
               h.div
                 .class("relative")
                 .children(
-                  gridLines(model.year, dayWidth, todayIndex, h),
+                  gridLines(model.year, columns, dayWidth, todayIndex, h),
                   rows.length === 0
                     ? h.p
                         .class("sticky left-0 px-6 py-10 text-sm text-muted-foreground")

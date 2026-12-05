@@ -11,7 +11,10 @@ import {
   startOfNextYear,
   moveAllDayDates,
   navigateYearDate,
-  endOfYearView,
+  columnMonth,
+  INITIAL_YEAR_VIEW_COLUMNS,
+  maxYearViewColumns,
+  startOfColumn,
   overlapsYear,
   NEXT_YEAR_PREVIEW_MONTHS,
 } from "./index";
@@ -215,8 +218,25 @@ describe("startOfNextYear", () => {
 });
 
 describe("year view range", () => {
-  it("ends after the next year's preview months", () => {
-    expect(endOfYearView(2026)).toEqual(new Date(2027, NEXT_YEAR_PREVIEW_MONTHS, 1));
+  it("starts with the year and the next year's preview months", () => {
+    expect(INITIAL_YEAR_VIEW_COLUMNS).toBe(12 + NEXT_YEAR_PREVIEW_MONTHS);
+    expect(startOfColumn(2026, INITIAL_YEAR_VIEW_COLUMNS)).toEqual(
+      new Date(2027, NEXT_YEAR_PREVIEW_MONTHS, 1),
+    );
+  });
+
+  it("maps columns past December onto the following years", () => {
+    expect(columnMonth(2026, 0)).toEqual({ year: 2026, month: 0 });
+    expect(columnMonth(2026, 11)).toEqual({ year: 2026, month: 11 });
+    expect(columnMonth(2026, 12)).toEqual({ year: 2027, month: 0 });
+    expect(columnMonth(2026, 29)).toEqual({ year: 2028, month: 5 });
+    expect(startOfColumn(2026, 29)).toEqual(new Date(2028, 5, 1));
+  });
+
+  it("stops adding columns after the last calendar year", () => {
+    expect(maxYearViewColumns(2099)).toBe(24);
+    expect(maxYearViewColumns(2100)).toBe(12);
+    expect(maxYearViewColumns(2026)).toBe(75 * 12);
   });
 
   it("knows whether an event touches a calendar year", () => {

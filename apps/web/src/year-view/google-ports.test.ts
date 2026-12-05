@@ -13,12 +13,14 @@ const ports = (env: { readonly layer: ReturnType<typeof TestEnv.layer> }) => {
   return { dataSource: makeGoogleDataSource(provide), eventApi: makeGoogleEventApi(provide) };
 };
 
+const INITIAL = { from: 0, to: 15 };
+
 describe("Google year-view ports", () => {
   it.effect("loads an empty year without calling Google when signed out", () =>
     Effect.gen(function* () {
       const env = yield* TestEnv.makeTestEnv({ responses: [TestEnv.jsonResponse({})] });
 
-      const year = yield* ports(env).dataSource.load(2026);
+      const year = yield* ports(env).dataSource.load(2026, INITIAL);
 
       expect(year).toEqual({ calendars: [], selectedCalendarIds: [], events: [], failures: [] });
       expect(yield* Ref.get(env.fetch.requests)).toHaveLength(0);
@@ -36,7 +38,7 @@ describe("Google year-view ports", () => {
           TestEnv.jsonResponse({ items: [] }),
         ],
       });
-      const year = yield* ports(env).dataSource.load(2026);
+      const year = yield* ports(env).dataSource.load(2026, INITIAL);
 
       expect(year.calendars.map((calendar) => calendar.id)).toContain("cal");
       expect(year.selectedCalendarIds).not.toContain("cal");

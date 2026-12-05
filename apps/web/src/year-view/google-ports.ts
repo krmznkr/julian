@@ -29,13 +29,13 @@ export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
   return {
     // No dummy data: until Google Calendar is connected the view is empty and
     // the sidebar just offers the Connect button.
-    load: (year) =>
+    load: (year, columns) =>
       provide(
         Effect.gen(function* () {
           const auth = yield* GoogleAuth;
           if (!(yield* auth.isAuthenticated)) return EMPTY_YEAR;
           yield* Effect.sync(markSessionHint);
-          return yield* loadCalendarYear(year);
+          return yield* loadCalendarYear(year, columns);
         }),
       ),
     persistSelection: saveSelectedCalendarIdsSync,

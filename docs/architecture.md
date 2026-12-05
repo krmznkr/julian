@@ -137,7 +137,7 @@ flow.
 flowchart LR
   auth["Valid access token"]
   calendars["List calendars"]
-  events["Fetch each calendar's year<br/>plus next year's first months"]
+  events["Fetch each calendar's year<br/>plus the months loaded after it"]
   taskLists["List task lists"]
   tasks["Fetch incomplete tasks<br/>for each list in parallel"]
   map["Map Google payloads to<br/>CalendarSummary + CalendarEvent"]
@@ -239,12 +239,20 @@ with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
 
-Month columns are virtualized from the scroll position with the focused month
-kept mounted. After December the grid shows the next year's first months
-(`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three), so the
-year runs on when you scroll right. Each load fetches those months with the
-year; the event count still covers the year alone. Clicking a preview day or
-event, or arrowing right from December, moves to the next year. The print subscription mounts all twelve months and the print
+Month columns are virtualized from the scroll position: only the months on
+screen and the focused month are mounted, with spacers holding the rest. After
+December the grid keeps going. A load fetches the year and the next year's first
+months (`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three). When
+scrolling reaches the last loaded month, `ExtendYear` fetches the next
+`YEAR_VIEW_EXTEND_COLUMNS` (six) and appends them, so scrolling right never
+runs out. The timeline track spans the same loaded months and asks for more
+within a screen of its end, including when a load finishes while it sits there. Extensions carry the load id, year and first
+column, so one from a superseded load is dropped; a failed one stays off until
+the next load, and a refresh reloads every month already scrolled through.
+Extensions stop at the end of 2100, the last year the calendar opens (the
+initial preview still shows early 2101 for 2100). The event count still covers the year alone.
+Clicking a later day or event, or arrowing right from December, moves to that
+year. The print subscription mounts all twelve months and the print
 stylesheet fits them on one landscape page. The grid and details use the same
 domain segments, including the rule for short events crossing midnight.
 Timeline packing and date arithmetic continue to use `packages/domain`.

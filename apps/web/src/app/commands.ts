@@ -46,7 +46,13 @@ export class LeavePage extends Command.Service<LeavePage>()("julian/LeavePage", 
 
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class LoadYear extends Command.Service<LoadYear>()("julian/LoadYear", {
-  args: { year: Schema.Number, id: Schema.Number, demo: Schema.Boolean, reset: Schema.Boolean },
+  args: {
+    year: Schema.Number,
+    id: Schema.Number,
+    demo: Schema.Boolean,
+    reset: Schema.Boolean,
+    columns: Schema.Number,
+  },
   success: Message,
   // A newer load interrupts the one in flight, so a superseded year stops
   // calling Google. The id check in update still drops a late result.
@@ -55,16 +61,48 @@ export class LoadYear extends Command.Service<LoadYear>()("julian/LoadYear", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const ports = yield* CalendarPorts;
-      return ({ year, id, demo, reset }) =>
+      return ({ year, id, demo, reset, columns }) =>
         Effect.gen(function* () {
           if (reset && demo) yield* ports.resetDemo;
-          const result = yield* ports.source(demo).load(year);
+          const result = yield* ports.source(demo).load(year, { from: 0, to: columns });
           return Message.SucceededLoad({ ...result, year, id });
         }).pipe(
           Effect.catch((error) =>
             Effect.succeed(Message.FailedLoad({ year, id, error: error.message })),
           ),
         );
+    }),
+  );
+}
+
+// oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
+export class ExtendYear extends Command.Service<ExtendYear>()("julian/ExtendYear", {
+  args: {
+    year: Schema.Number,
+    id: Schema.Number,
+    demo: Schema.Boolean,
+    from: Schema.Number,
+    to: Schema.Number,
+  },
+  success: Message,
+  // Only the latest span matters; update also drops one from a superseded load.
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const ports = yield* CalendarPorts;
+      return ({ year, id, demo, from, to }) =>
+        ports
+          .source(demo)
+          .load(year, { from, to })
+          .pipe(
+            Effect.map(({ events, failures }) =>
+              Message.SucceededExtend({ year, id, from, to, events, failures }),
+            ),
+            Effect.catch((error) =>
+              Effect.succeed(Message.FailedExtend({ year, id, from, error: error.message })),
+            ),
+          );
     }),
   );
 }
@@ -226,6 +264,7 @@ export const commandLayers = [
   Navigate.layer,
   LeavePage.layer,
   LoadYear.layer,
+  ExtendYear.layer,
   MutateEvent.layer,
   MoveEvent.layer,
   PersistSelection.layer,
