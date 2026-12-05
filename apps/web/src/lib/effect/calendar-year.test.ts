@@ -1,7 +1,7 @@
 // The year aggregation over the real Google service graph and a stubbed fetch.
 import { describe, expect } from "vitest";
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Ref } from "effect";
 import * as TestEnv from "@julian/google/testing";
 import { loadCalendarYear } from "@/lib/effect/calendar-year";
 
@@ -80,6 +80,31 @@ describe("loadCalendarYear", () => {
       // ...and the broken one is reported rather than silently empty.
       expect(data.failures.length).toBeGreaterThanOrEqual(1);
       expect(data.calendars.map((calendar) => calendar.id)).toContain("good");
+    }),
+  );
+  it.effect("loads the next year's preview months along with the year", () =>
+    Effect.gen(function* () {
+      const env = yield* withEnv({
+        storage: validToken,
+        responses: [
+          TestEnv.jsonResponse({ items: [{ id: "cal", summary: "Cal" }] }),
+          TestEnv.jsonResponse({ items: [] }),
+          TestEnv.jsonResponse({ items: [{ id: "list", title: "List" }] }),
+          TestEnv.jsonResponse({
+            items: [
+              { id: "t1", title: "Last year", due: "2025-12-31T00:00:00Z" },
+              { id: "t2", title: "This year", due: "2026-12-31T00:00:00Z" },
+              { id: "t3", title: "Preview", due: "2027-03-31T00:00:00Z" },
+              { id: "t4", title: "Too late", due: "2027-04-01T00:00:00Z" },
+            ],
+          }),
+        ],
+      });
+      const data = yield* loadCalendarYear(2026).pipe(Effect.provide(env.layer));
+      expect(data.events.map((event) => event.title)).toEqual(["This year", "Preview"]);
+      const requests = yield* Ref.get(env.fetch.requests);
+      const events = new URL(requests.find((request) => request.url.includes("/events"))!.url);
+      expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 3, 1));
     }),
   );
 });

@@ -1,4 +1,5 @@
 import {
+  NEXT_YEAR_PREVIEW_MONTHS,
   buildMonthSegments,
   isWeekend,
   toDateInputValue,
@@ -15,6 +16,25 @@ const DAYS_IN_GRID = 31;
 const MONTH_HEADER_HEIGHT = "32px";
 const LEGEND_HEIGHT = "20px";
 
+// A month column: the year's twelve, then the next year's preview months.
+// `column` is the position in the grid, so 12 is the following January.
+type GridMonth = MonthSegments & { readonly year: number; readonly column: number };
+
+const gridMonths = (model: Model): readonly GridMonth[] => {
+  const events = visibleEvents(model);
+  const own = buildMonthSegments(events, model.year).map((month) => ({
+    ...month,
+    year: model.year,
+    column: month.month,
+  }));
+  // Printing keeps to one year on one page.
+  if (model.printing) return own;
+  const preview = buildMonthSegments(events, model.year + 1)
+    .slice(0, NEXT_YEAR_PREVIEW_MONTHS)
+    .map((month) => ({ ...month, year: model.year + 1, column: 12 + month.month }));
+  return [...own, ...preview];
+};
+
 const templateColumns = (lanes: number) => `repeat(${Math.max(1, lanes)}, minmax(0, 1fr))`;
 
 const todayLongLabel = (date: string) =>
@@ -24,20 +44,21 @@ const todayLongLabel = (date: string) =>
 
 const dayCell = (
   model: Model,
+  year: number,
   month: number,
   day: number,
   state: { readonly exists: boolean; readonly isToday: boolean },
   h: Builder,
 ) => {
   const { exists, isToday } = state;
-  const date = toDateInputValue(new Date(model.year, month, day));
+  const date = toDateInputValue(new Date(year, month, day));
   const isFocused = exists && model.date === date;
-  const weekend = exists && isWeekend(model.year, month, day);
+  const weekend = exists && isWeekend(year, month, day);
   return h.keyed("div")(
     `day-${day}`,
     [
       ...(exists
-        ? [h.Id(cellDomId(model.year, month, day)), h.OnClick(Message.ClickedDate({ date }))]
+        ? [h.Id(cellDomId(year, month, day)), h.OnClick(Message.ClickedDate({ date }))]
         : []),
       h.DataAttribute("day-cell-frame", String(day)),
       ...(isFocused && model.details ? [h.AriaCurrent("true")] : []),
@@ -99,11 +120,13 @@ const dayCell = (
   );
 };
 
-const monthColumn = (model: Model, month: MonthSegments, h: Builder) => {
+const isPreview = (model: Model, month: GridMonth) => month.year !== model.year;
+
+const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
   const { lanes, laneCount } = visibleYearEventLaneMap(month.segments);
-  const daysInMonth = new Date(model.year, month.month + 1, 0).getDate();
+  const daysInMonth = new Date(month.year, month.month + 1, 0).getDate();
   const todayDay =
-    model.today.startsWith(`${model.year}-`) && Number(model.today.slice(5, 7)) - 1 === month.month
+    model.today.startsWith(`${month.year}-`) && Number(model.today.slice(5, 7)) - 1 === month.month
       ? Number(model.today.slice(8, 10))
       : null;
   const renderMode: RenderMode = laneCount >= 7 ? "micro" : laneCount >= 5 ? "compact" : "full";
@@ -112,11 +135,14 @@ const monthColumn = (model: Model, month: MonthSegments, h: Builder) => {
     return event && (event.allDay || segment.isMultiDay) ? [{ segment, event }] : [];
   });
   return h.keyed("div")(
-    `month-${month.month}`,
+    `month-${month.column}`,
     [
-      h.DataAttribute("month-column", String(month.month)),
+      h.DataAttribute("month-column", String(month.column)),
       h.Class(
-        "year-grid-height flex w-[var(--month-col-width)] shrink-0 flex-col border-r border-border/80 bg-background [content-visibility:auto]",
+        cn(
+          "year-grid-height flex w-[var(--month-col-width)] shrink-0 flex-col border-r border-border/80 bg-background [content-visibility:auto]",
+          isPreview(model, month) && month.month === 0 && "border-l-2 border-l-foreground/40",
+        ),
       ),
     ],
     [
@@ -136,6 +162,7 @@ const monthColumn = (model: Model, month: MonthSegments, h: Builder) => {
                 Array.from({ length: DAYS_IN_GRID }, (_, index) =>
                   dayCell(
                     model,
+                    month.year,
                     month.month,
                     index + 1,
                     {
@@ -188,15 +215,19 @@ const gutterCell = (h: Builder) =>
   );
 
 export const gridView = (model: Model, h: Builder) => {
-  const months = buildMonthSegments(visibleEvents(model), model.year);
+  const months = gridMonths(model);
+  const lastColumn = months.length - 1;
   const activeMonth = Number(model.date.slice(5, 7)) - 1;
   const first = model.printing ? 0 : Math.min(model.firstMonth, activeMonth);
-  const last = model.printing ? 11 : Math.max(model.lastMonth, activeMonth);
+  const last = model.printing
+    ? lastColumn
+    : Math.min(lastColumn, Math.max(model.lastMonth, activeMonth));
   const visible = months.slice(first, last + 1);
   const isCurrentYear = model.today.startsWith(`${model.year}-`);
   const todayMonth = Number(model.today.slice(5, 7)) - 1;
   const todayDay = Number(model.today.slice(8, 10));
-  const isCurrentMonth = (month: number) => isCurrentYear && month === todayMonth;
+  const isCurrentMonth = (month: GridMonth) =>
+    model.today.startsWith(`${month.year}-`) && month.month === todayMonth;
   const spacer = (count: number, key: string) =>
     count > 0
       ? [
@@ -217,7 +248,7 @@ export const gridView = (model: Model, h: Builder) => {
     key: string,
     height: string,
     className: string,
-    cell: (month: MonthSegments) => ReturnType<Builder["div"]>,
+    cell: (month: GridMonth) => ReturnType<Builder["div"]>,
   ) =>
     h.div(
       [h.Class(cn("flex min-w-max gap-1", className)), h.Style({ height })],
@@ -225,7 +256,7 @@ export const gridView = (model: Model, h: Builder) => {
         gutterCell(h),
         ...spacer(first, `${key}-before`),
         ...visible.map(cell),
-        ...spacer(11 - last, `${key}-after`),
+        ...spacer(lastColumn - last, `${key}-after`),
       ],
     );
 
@@ -271,13 +302,16 @@ export const gridView = (model: Model, h: Builder) => {
                     [
                       headerRow("heading", MONTH_HEADER_HEIGHT, "", (month) =>
                         h.keyed("div")(
-                          `header-${month.month}`,
+                          `header-${month.column}`,
                           [
-                            h.DataAttribute("month-header", String(month.month)),
+                            h.DataAttribute("month-header", String(month.column)),
                             h.Class(
                               cn(
-                                "flex w-[var(--month-col-width)] shrink-0 items-center border-r border-border/80 px-2 text-xs text-foreground/70 sm:px-2.5",
-                                isCurrentMonth(month.month) && "bg-accent/70 text-foreground",
+                                "flex w-[var(--month-col-width)] shrink-0 items-center gap-1.5 border-r border-border/80 px-2 text-xs text-foreground/70 sm:px-2.5",
+                                isCurrentMonth(month) && "bg-accent/70 text-foreground",
+                                isPreview(model, month) &&
+                                  month.month === 0 &&
+                                  "border-l-2 border-l-foreground/40",
                               ),
                             ),
                           ],
@@ -290,17 +324,28 @@ export const gridView = (model: Model, h: Builder) => {
                               ],
                               [monthName(month.month)],
                             ),
+                            ...(isPreview(model, month)
+                              ? [
+                                  h.span(
+                                    [h.Class("tabular-nums text-xs text-muted-foreground")],
+                                    [String(month.year)],
+                                  ),
+                                ]
+                              : []),
                           ],
                         ),
                       ),
                       headerRow("ruler", LEGEND_HEIGHT, "border-t border-border/50", (month) =>
                         h.keyed("div")(
-                          `ruler-${month.month}`,
+                          `ruler-${month.column}`,
                           [
                             h.Class(
                               cn(
                                 "grid w-[var(--month-col-width)] shrink-0 border-r border-border/80 bg-muted/25 text-[9px] text-muted-foreground",
-                                isCurrentMonth(month.month) && "bg-accent/40",
+                                isCurrentMonth(month) && "bg-accent/40",
+                                isPreview(model, month) &&
+                                  month.month === 0 &&
+                                  "border-l-2 border-l-foreground/40",
                               ),
                             ),
                             h.Style({
@@ -375,7 +420,7 @@ export const gridView = (model: Model, h: Builder) => {
                           ),
                           ...spacer(first, "before"),
                           ...visible.map((month) => monthColumn(model, month, h)),
-                          ...spacer(11 - last, "after"),
+                          ...spacer(lastColumn - last, "after"),
                         ],
                       ),
                     ],

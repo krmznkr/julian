@@ -137,7 +137,7 @@ flow.
 flowchart LR
   auth["Valid access token"]
   calendars["List calendars"]
-  events["Fetch each calendar's<br/>year events in parallel"]
+  events["Fetch each calendar's year<br/>plus next year's first months"]
   taskLists["List task lists"]
   tasks["Fetch incomplete tasks<br/>for each list in parallel"]
   map["Map Google payloads to<br/>CalendarSummary + CalendarEvent"]
@@ -234,7 +234,11 @@ trap focus, isolate the page and restore focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
 
 Month columns are virtualized from the scroll position with the focused month
-kept mounted. The print subscription mounts all twelve months and the print
+kept mounted. After December the grid shows the next year's first months
+(`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three), so the
+year runs on when you scroll right. Each load fetches those months with the
+year; the event count still covers the year alone. Clicking a preview day or
+event, or arrowing right from December, moves to the next year. The print subscription mounts all twelve months and the print
 stylesheet fits them on one landscape page. The grid and details use the same
 domain segments, including the rule for short events crossing midnight.
 Timeline packing and date arithmetic continue to use `packages/domain`.

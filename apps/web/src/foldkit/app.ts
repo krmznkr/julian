@@ -7,6 +7,7 @@ import {
   buildTimelineRows,
   getDefaultWritableCalendar,
   moveAllDayDates,
+  NEXT_YEAR_PREVIEW_MONTHS,
   parseDateInput,
   shiftTimelineWindow,
   TIMELINE_ZOOMS,
@@ -57,6 +58,8 @@ import { calendarHref, resolveRoute } from "./routing";
 import { commandMatches } from "./command-palette";
 
 export type Result = Update.Return<Model, Message, CalendarPorts>;
+// The grid's last column: December, then the next year's preview months.
+const LAST_COLUMN = 11 + NEXT_YEAR_PREVIEW_MONTHS;
 const cellFor = (date: string) => ({
   month: Number(date.slice(5, 7)) - 1,
   day: Number(date.slice(8, 10)),
@@ -116,7 +119,7 @@ const navigateTo = (
     digits: "",
     selectedKey: details ? model.selectedKey : null,
     firstMonth: Math.max(0, cell.month - (model.width < 768 ? 1 : 3)),
-    lastMonth: Math.min(11, cell.month + (model.width < 768 ? 1 : 3)),
+    lastMonth: Math.min(LAST_COLUMN, cell.month + (model.width < 768 ? 1 : 3)),
     ...(changedYear ? { events: [], hydrated: false, selectedKey: null } : {}),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(date), year),
   };
@@ -147,7 +150,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
     href: route.page === "callback" ? "/auth/callback" : href,
     yearInput: String(route.year),
     firstMonth: Math.max(0, cellFor(route.date).month - (model.width < 768 ? 1 : 3)),
-    lastMonth: Math.min(11, cellFor(route.date).month + (model.width < 768 ? 1 : 3)),
+    lastMonth: Math.min(LAST_COLUMN, cellFor(route.date).month + (model.width < 768 ? 1 : 3)),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(route.date), route.year),
     ...(changed
       ? { selectedKey: null, dialog: "none", query: "", events: [], hydrated: false }
@@ -458,18 +461,16 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   const cell = cellFor(model.date);
   const step = resolveArrowMoveStep({ key, shiftKey: shift, altKey: alt });
   if (step) {
-    const year = model.year + step.yearDelta;
+    // Month steps run on past December into the next year, as the grid does.
+    const month = new Date(model.year + step.yearDelta, cell.month + step.horizontalMonths, 1);
     const target = step.verticalDays
       ? addDays(parseDateInput(model.date), step.verticalDays)
       : new Date(
-          year,
-          Math.max(0, Math.min(11, cell.month + step.horizontalMonths)),
-          Math.min(
-            cell.day,
-            daysInMonth(year, Math.max(0, Math.min(11, cell.month + step.horizontalMonths))),
-          ),
+          month.getFullYear(),
+          month.getMonth(),
+          Math.min(cell.day, daysInMonth(month.getFullYear(), month.getMonth())),
         );
-    return navigateTo(model, toDateInputValue(target), false, step.yearDelta === 0);
+    return navigateTo(model, toDateInputValue(target), false, target.getFullYear() === model.year);
   }
   if (key === "Home" || key === "End")
     return navigateTo(
@@ -657,8 +658,9 @@ export const update = (model: Model, message: Message): Result =>
     ClickedEvent: ({ key }) => {
       const event = model.events.find((item) => eventKey(item) === key);
       if (!event) return { model };
+      // An event from the next year's preview months opens in its own year.
       const date =
-        event.start.slice(0, 10).slice(0, 4) === String(model.year)
+        Number(event.start.slice(0, 4)) >= model.year
           ? event.start.slice(0, 10)
           : `${model.year}-01-01`;
       const result = navigateTo({ ...model, selectedKey: key, timelineKey: key }, date, true);

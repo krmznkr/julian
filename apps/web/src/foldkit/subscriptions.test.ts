@@ -154,9 +154,9 @@ describe("gridScroll", () => {
     );
   });
 
-  it("clamps to the year and falls back to the default column width", () => {
+  it("clamps to the year and its preview months, and falls back to the default column width", () => {
     expect(scrollGrid(0, 600)).toMatchObject({ first: 0, last: 5 });
-    expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 11 });
+    expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 14 });
   });
 
   it("ignores scrolling anywhere but the year grid", () => {

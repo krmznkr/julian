@@ -1,7 +1,7 @@
 import { CircleAlert, Info, RefreshCw } from "lucide";
 import { BUILD_INFO, buildLabel } from "@/lib/build-info";
 import { cn } from "@/lib/utils";
-import { Message, visibleEvents, type Model } from "./model";
+import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, type Builder } from "./html";
 import { icon } from "./icons";
 import { buttonClass, checkboxClass } from "./ui";
@@ -163,7 +163,7 @@ const failures = (model: Model, h: Builder) =>
       ];
 
 export const calendars = (model: Model, h: Builder, drawer = false) => {
-  const count = visibleEvents(model).length;
+  const count = visibleYearEventCount(model);
   return h.div(
     [h.Class("flex h-full flex-col"), h.DataAttribute("sidebar-root", "")],
     [

@@ -99,6 +99,30 @@ describe("view", () => {
     );
   });
 
+  test("the grid runs on past December into the next year's first months", () => {
+    const next = buildDemoYear(2027, new Date(2026, 2, 10));
+    scene(
+      app,
+      given({
+        ...seed,
+        date: "2026-12-10",
+        firstMonth: 9,
+        lastMonth: 14,
+        events: [...seed.events, ...next.events],
+      }),
+      expect(selector('[data-month-header="12"]')).toHaveText("January2027"),
+      expect(selector('[data-month-header="14"]')).toHaveText("March2027"),
+      expect(selector('[data-month-column="15"]')).not.toExist(),
+      expect(selector("#year-grid-cell-2027-0-1")).toExist(),
+      expect(text("New year at the cabin")).toExist(),
+    );
+    scene(
+      app,
+      given({ ...seed, date: "2026-12-10", printing: true }),
+      expect(selector('[data-month-column="12"]')).not.toExist(),
+    );
+  });
+
   test("timeline day details sit centered and show read-only events", () => {
     scene(
       app,

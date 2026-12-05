@@ -2,7 +2,12 @@ import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
 import { Url } from "foldkit/url";
 import { UrlRequest } from "foldkit/navigation";
-import { buildEventKey, buildMonthSegments, isWritableCalendar } from "@julian/domain";
+import {
+  buildEventKey,
+  buildMonthSegments,
+  isWritableCalendar,
+  overlapsYear,
+} from "@julian/domain";
 
 // Google adapters may include an explicit undefined for optional wire fields.
 const optionalText = Schema.optional(Schema.NullOr(Schema.String));
@@ -229,6 +234,9 @@ export const visibleEvents = (model: Model) =>
         .toLowerCase()
         .includes(model.query.trim().toLowerCase()),
   );
+// Loads also carry the next year's preview months; counts cover the year itself.
+export const visibleYearEventCount = (model: Model) =>
+  visibleEvents(model).filter((event) => overlapsYear(event, model.year)).length;
 export const eventsForDate = (model: Model): readonly Event[] => {
   const visible = visibleEvents(model);
   const segments =

@@ -11,6 +11,9 @@ import {
   startOfNextYear,
   moveAllDayDates,
   navigateYearDate,
+  endOfYearView,
+  overlapsYear,
+  NEXT_YEAR_PREVIEW_MONTHS,
 } from "./index";
 
 describe("year navigation", () => {
@@ -208,5 +211,19 @@ describe("startOfNextYear", () => {
     expect(d.getFullYear()).toBe(2027);
     expect(d.getMonth()).toBe(0);
     expect(d.getDate()).toBe(1);
+  });
+});
+
+describe("year view range", () => {
+  it("ends after the next year's preview months", () => {
+    expect(endOfYearView(2026)).toEqual(new Date(2027, NEXT_YEAR_PREVIEW_MONTHS, 1));
+  });
+
+  it("knows whether an event touches a calendar year", () => {
+    const event = (start: string, end: string) => ({ start, end, allDay: true });
+    expect(overlapsYear(event("2026-12-31", "2027-01-02"), 2026)).toBe(true);
+    expect(overlapsYear(event("2026-12-31", "2027-01-02"), 2027)).toBe(true);
+    expect(overlapsYear(event("2027-01-05", "2027-01-06"), 2026)).toBe(false);
+    expect(overlapsYear(event("2025-12-30", "2026-01-01"), 2026)).toBe(false);
   });
 });

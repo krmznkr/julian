@@ -159,4 +159,22 @@ describe("Foldkit I/O commands", () => {
       expect((yield* Effect.flip(browser.callback)).message).toContain("authorization code");
     }).pipe(Effect.provide(browserPortsLayer)),
   );
+
+  it.effect("the demo year carries the next year's preview months without copying them", () =>
+    Effect.gen(function* () {
+      const browser = yield* CalendarPorts;
+      const source = browser.source(true);
+      const data = yield* source.load(2026);
+      const preview = data.events.filter((item) => item.start >= "2027");
+      expect(preview.length).toBeGreaterThan(0);
+      expect(preview.every((item) => item.start < "2027-04")).toBe(true);
+      const created = yield* browser
+        .api(true)
+        .createEvent(data.calendars[0]!, { title: "Planning", date: "2026-05-01" });
+      const after = yield* source.load(2026);
+      const keys = after.events.map((item) => `${item.calendarId}/${item.id}`);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(after.events).toContainEqual(created);
+    }).pipe(Effect.provide(browserPortsLayer)),
+  );
 });
