@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/krmznkr/julian/compare/v0.8.1...v0.9.0) (2026-12-05)
+
+
+### Features
+
+* **web:** keep loading months as you scroll right in the grid and timeline ([#141](https://github.com/krmznkr/julian/issues/141)) ([de14373](https://github.com/krmznkr/julian/commit/de143734be08f68232dc397e0eb4fa420da62927))
+
 ## [0.8.1](https://github.com/krmznkr/julian/compare/v0.8.0...v0.8.1) (2026-12-05)
 
 
