@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, type Builder } from "./html";
 import { icon } from "./icons";
+import { readableTextOn } from "./timeline-view";
 import { DrawerConnect } from "./refs";
-import { buttonClass, checkboxClass } from "./ui";
+import { buttonClass, calendarCheckboxClass } from "./ui";
 
 const googleAccount = (model: Model, h: Builder, drawer: boolean) => {
   const button = drawer
@@ -66,12 +67,12 @@ const skeleton = (h: Builder) =>
     );
 
 const calendarRows = (model: Model, h: Builder) =>
-  h.div.class("space-y-1").children(
+  h.div.class("space-y-0.5").children(
     model.calendars.map((calendar) =>
       h.div
         .key(calendar.id)
         .class(
-          "group flex min-h-10 items-center gap-1 rounded-md px-2 py-1.5 transition-colors focus-within:bg-muted/55 hover:bg-muted/55",
+          "group flex min-h-9 items-center gap-1 rounded-md px-2 py-1 transition-colors focus-within:bg-muted/55 hover:bg-muted/55",
         )
         .children(
           h.label
@@ -80,16 +81,17 @@ const calendarRows = (model: Model, h: Builder) =>
             .children(
               h.input
                 .attr("type", "checkbox")
-                .class(checkboxClass)
+                .class(calendarCheckboxClass)
+                .style({
+                  "--calendar-color": calendar.backgroundColor ?? "#8b8b8b",
+                  "--calendar-mark":
+                    readableTextOn(calendar.backgroundColor ?? "#8b8b8b") === "#ffffff"
+                      ? "var(--checkbox-mark-light)"
+                      : "var(--checkbox-mark-dark)",
+                })
                 .checked(model.selectedCalendarIds.includes(calendar.id))
                 .on("change", Message.ClickedCalendar({ id: calendar.id })),
-              h.span.class("flex min-w-0 flex-1 items-center gap-2.5").children(
-                h.span
-                  .class("h-2.5 w-2.5 shrink-0 rounded-full")
-                  .style({ backgroundColor: calendar.backgroundColor ?? "#8b8b8b" })
-                  .attr("aria-hidden", "true"),
-                h.span.class("truncate text-[13px] text-foreground").children(calendar.summary),
-              ),
+              h.span.class("truncate text-[13px] text-foreground").children(calendar.summary),
             ),
         ),
     ),

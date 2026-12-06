@@ -14,8 +14,7 @@ import { EVENT_DRAG_TYPE, eventChip, type RenderMode } from "./event-chip";
 import { YearApplication } from "./refs";
 
 const DAYS_IN_GRID = 31;
-const MONTH_HEADER_HEIGHT = "32px";
-const LEGEND_HEIGHT = "20px";
+const MONTH_HEADER_HEIGHT = "36px";
 
 // A month column: the year's twelve, then the following years' months as they load.
 // `column` is the position in the grid, so 12 is the following January.
@@ -65,9 +64,9 @@ const dayCell = (
     .style({ gridRow: `${day} / ${day + 1}`, gridColumn: "1 / -1" })
     .class(
       cn(
-        "relative min-w-0 border-b border-border/80",
+        "relative min-w-0 border-b border-border/50",
         !exists && "border-b-0",
-        weekend && "bg-muted/80 dark:bg-muted/60",
+        weekend && "bg-muted/60 dark:bg-muted/35",
         exists && isToday && "bg-[var(--accent-brand)]/5",
         isFocused &&
           "z-30 rounded-[3px] ring-2 ring-inset ring-[var(--accent-brand)] bg-[var(--accent-brand)]/12",
@@ -81,7 +80,7 @@ const dayCell = (
           h.span
             .class(
               cn(
-                "year-grid-text-micro pointer-events-none absolute right-0.5 top-0.5 z-20 select-none rounded-[2px] px-0.5 tabular-nums text-foreground/60",
+                "year-grid-text-micro pointer-events-none absolute right-1 top-1 z-20 select-none rounded-[2px] px-0.5 tabular-nums text-muted-foreground",
                 isToday && "font-semibold text-[var(--accent-brand-text)]",
                 isFocused && "text-foreground/80",
               ),
@@ -123,7 +122,7 @@ const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
       .attr("data-month-column", String(month.column))
       .class(
         cn(
-          "year-grid-height flex w-[var(--month-col-width)] shrink-0 flex-col border-r border-border/80 bg-background [content-visibility:auto]",
+          "year-grid-height flex w-[var(--month-col-width)] shrink-0 flex-col overflow-hidden rounded-lg bg-background outline outline-1 -outline-offset-1 outline-border/60 [content-visibility:auto] print:rounded-none",
           isPreview(model, month) && month.month === 0 && "border-l-2 border-l-foreground/40",
         ),
       )
@@ -186,9 +185,7 @@ const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
 
 const gutterCell = (h: Builder) =>
   h.div
-    .class(
-      "sticky left-0 z-20 w-[var(--day-gutter-width)] shrink-0 border-r border-border/80 bg-background/90 backdrop-blur",
-    )
+    .class("sticky left-0 z-20 w-[var(--day-gutter-width)] shrink-0 bg-background")
     .attr("aria-hidden", "true");
 
 const gutterRow = (model: Model, day: number, h: Builder) => {
@@ -197,7 +194,7 @@ const gutterRow = (model: Model, day: number, h: Builder) => {
   return h.div
     .class(
       cn(
-        "year-grid-text-day relative flex items-center justify-center border-b border-border/80 text-foreground/70",
+        "year-grid-text-day relative flex items-center justify-center border-b border-border/50 text-muted-foreground",
         isTodayRow && "font-semibold text-[var(--accent-brand-text)]",
       ),
     )
@@ -293,9 +290,7 @@ export const gridView = (model: Model, h: Builder) => {
               .children(
                 h.div
                   .attr("data-year-grid-header", "")
-                  .class(
-                    "sticky top-0 z-20 min-w-max border-b border-border/80 bg-background/95 shadow-sm backdrop-blur",
-                  )
+                  .class("sticky top-0 z-20 min-w-max bg-background/95 backdrop-blur")
                   .children(
                     headerRow("heading", MONTH_HEADER_HEIGHT, "", (month) =>
                       h.div
@@ -303,41 +298,23 @@ export const gridView = (model: Model, h: Builder) => {
                         .attr("data-month-header", String(month.column))
                         .class(
                           cn(
-                            "flex w-[var(--month-col-width)] shrink-0 items-center gap-1.5 border-r border-border/80 px-2 text-xs text-foreground/70 sm:px-2.5",
-                            isCurrentMonth(month) && "bg-accent/70 text-foreground",
+                            "flex w-[var(--month-col-width)] shrink-0 items-baseline gap-1.5 px-2 pt-2.5 text-xs text-foreground/70 sm:px-2.5",
                             previewEdge(month),
                           ),
                         )
                         .children(
                           h.span
-                            .class("truncate text-sm font-semibold tracking-tight text-foreground")
+                            .class(
+                              cn(
+                                "truncate text-sm font-semibold tracking-tight text-foreground",
+                                isCurrentMonth(month) && "text-[var(--accent-brand-text)]",
+                              ),
+                            )
                             .children(monthName(month.month)),
                           isPreview(model, month) &&
                             h.span
                               .class("tabular-nums text-xs text-muted-foreground")
                               .children(String(month.year)),
-                        ),
-                    ),
-                    headerRow("ruler", LEGEND_HEIGHT, "border-t border-border/50", (month) =>
-                      h.div
-                        .key(`ruler-${month.column}`)
-                        .class(
-                          cn(
-                            "grid w-[var(--month-col-width)] shrink-0 border-r border-border/80 bg-muted/25 text-[9px] text-muted-foreground",
-                            isCurrentMonth(month) && "bg-accent/40",
-                            previewEdge(month),
-                          ),
-                        )
-                        .style({
-                          gridTemplateColumns: templateColumns(
-                            visibleYearEventLaneMap(month.segments).laneCount,
-                          ),
-                        })
-                        .children(
-                          h.span
-                            .class("truncate px-1")
-                            .style({ gridColumn: "1 / -1" })
-                            .children("Events"),
                         ),
                     ),
                   ),
@@ -347,11 +324,11 @@ export const gridView = (model: Model, h: Builder) => {
                     h.div.class("year-grid-height relative flex min-w-max gap-1").children(
                       h.div
                         .class(
-                          "year-grid-height sticky left-0 z-20 flex w-[var(--day-gutter-width)] flex-shrink-0 flex-col border-r border-border/80 bg-card shadow-[2px_0_8px_rgba(0,0,0,0.08)]",
+                          "year-grid-height sticky left-0 z-20 flex w-[var(--day-gutter-width)] flex-shrink-0 flex-col bg-background",
                         )
                         .children(
                           h.div
-                            .class("year-grid-rows grid border-r border-border/80")
+                            .class("year-grid-rows grid")
                             .attr("role", "presentation")
                             .children(
                               Array.from({ length: DAYS_IN_GRID }, (_, index) =>
