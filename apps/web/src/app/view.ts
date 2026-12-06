@@ -120,9 +120,7 @@ const yearNavigator = (model: Model, h: Builder) =>
       .children(icon(h, ChevronLeft)),
     h.form
       .on("submit", Message.SubmittedYear())
-      .class(
-        "flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2 py-2 lg:px-3.5",
-      )
+      .class("flex h-8 items-center rounded-lg px-1")
       .children(
         h.input
           .attrs({
@@ -138,7 +136,7 @@ const yearNavigator = (model: Model, h: Builder) =>
           .on("blur", Message.SubmittedYear())
           .class(
             inputClass(
-              "h-7 w-14 border-0 bg-transparent px-0 text-center text-lg font-semibold tabular-nums [appearance:textfield] focus-visible:ring-0 lg:w-20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+              "h-8 w-14 rounded-md border-0 bg-transparent px-0 text-center text-base font-semibold tracking-tight tabular-nums shadow-none hover:bg-muted/60 dark:bg-transparent [appearance:textfield] focus-visible:ring-2 lg:w-16 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             ),
           ),
       ),
@@ -363,7 +361,7 @@ const topbar = (model: Model, h: Builder) =>
 const demoBanner = (model: Model, h: Builder) =>
   h.div
     .class(
-      "flex flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 text-xs md:justify-center md:gap-x-3 md:gap-y-1 md:border-b md:border-border/40 md:px-6 md:py-2 md:text-center md:text-sm",
+      "flex flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 text-xs md:justify-center md:gap-x-3 md:gap-y-1 md:px-6 md:py-1.5 md:text-center md:text-sm",
     )
     .children(
       h.p
@@ -373,7 +371,7 @@ const demoBanner = (model: Model, h: Builder) =>
         .children(
           h.span
             .class(
-              "font-semibold text-foreground md:rounded md:border md:border-border md:bg-background md:px-2 md:py-0.5 md:text-xs md:tracking-wide md:uppercase",
+              "font-semibold text-foreground md:rounded-full md:bg-background md:px-2.5 md:py-0.5 md:text-xs md:text-[var(--accent-brand-text)] md:ring-1 md:ring-[var(--accent-brand)]/40",
             )
             .children("Demo · Sample data"),
           h.span.class("md:hidden").children(". Changes stay here. "),
@@ -397,7 +395,7 @@ const demoHud = (model: Model, h: Builder) =>
   h.div
     .attr("data-demo-controls", "")
     .class(
-      "flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 pt-0.5 pb-1 text-xs md:py-2",
+      "flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 pt-0.5 pb-1 text-xs md:px-4 md:py-1.5",
     )
     .children(
       h.p

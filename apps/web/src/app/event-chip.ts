@@ -77,12 +77,12 @@ export const eventChip = (
     .class(
       cn(
         "calendar-event",
-        "border border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_12%,var(--background))] text-foreground transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        "event-bar group pointer-events-auto relative my-0.5 flex min-h-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[4px] px-1 py-0.5 text-left text-xs font-medium focus-visible:ring-ring/60",
+        "border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_16%,var(--background))] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--event-accent-color)_18%,transparent)] transition-[background-color] hover:bg-[color-mix(in_srgb,var(--event-accent-color)_26%,var(--background))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-[color-mix(in_srgb,var(--event-accent-color)_24%,var(--background))] dark:hover:bg-[color-mix(in_srgb,var(--event-accent-color)_34%,var(--background))]",
+        "event-bar group pointer-events-auto relative my-px flex min-h-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[5px] px-1.5 py-0.5 text-left text-xs font-medium focus-visible:ring-ring/60",
         fullWidth ? "mx-0" : "mx-0.5",
         dense && "event-bar-dense",
-        segment.isFirstSegment === false && "rounded-t-none border-t-dashed",
-        segment.isLastSegment === false && "rounded-b-none border-b-dashed",
+        segment.isFirstSegment === false && "rounded-t-none",
+        segment.isLastSegment === false && "rounded-b-none",
       ),
     )
     .style({
@@ -108,7 +108,7 @@ export const eventChip = (
         displayMode === "full" &&
         !isSingleDay &&
         h.span
-          .class("event-bar-time truncate text-[9px] text-muted-foreground")
+          .class("event-bar-time truncate text-[9px] text-foreground")
           .children(formatTimeRange(event)),
       event.description &&
         displayMode === "full" &&
@@ -120,7 +120,7 @@ export const eventChip = (
       displayMode === "full" &&
         metaLine.length > 0 &&
         h.span
-          .class("event-bar-meta mt-auto shrink-0 text-[10px] font-normal opacity-70")
+          .class("event-bar-meta mt-auto shrink-0 text-[10px] font-normal text-foreground/75")
           .children(metaLine),
     );
   // Writable all-day events can be dragged onto another day of the grid.

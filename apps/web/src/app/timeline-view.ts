@@ -52,7 +52,7 @@ const dayCalc = (days: number, extraPx = 0) =>
   extraPx === 0 ? `calc(var(--day-w) * ${days})` : `calc(var(--day-w) * ${days} + ${extraPx}px)`;
 
 /** Black or white, whichever reads better on a `#rrggbb` fill. */
-const readableTextOn = (hex: string) => {
+export const readableTextOn = (hex: string) => {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!match) return "#ffffff";
   const value = Number.parseInt(match[1] ?? "000000", 16);
