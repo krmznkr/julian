@@ -18,7 +18,7 @@ export const ASSETS_DIRECTORY = "../web/dist";
 
 export type Channel = "stable" | "nightly";
 
-export interface RateLimit {
+interface RateLimit {
   readonly binding: string;
   /** One namespace per Worker, so nightly traffic never spends production's budget. */
   readonly namespaceIds: Readonly<Record<Channel, string>>;
@@ -43,7 +43,7 @@ export const RATE_LIMITS: ReadonlyArray<RateLimit> = [
   },
 ];
 
-export interface WorkerConfig {
+interface WorkerConfig {
   readonly name: string;
   readonly domain: string;
   /** Default APP_CHANNEL; each deploy overrides the APP_* vars. */

@@ -53,7 +53,7 @@ export function moveCellByMonths(cell: KeyboardCell, delta: number, year: number
   };
 }
 
-export type ArrowMoveStep = {
+type ArrowMoveStep = {
   verticalDays: number;
   horizontalMonths: number;
   yearDelta: number;
@@ -131,7 +131,7 @@ export function digitFromKeyboardCode(code: string): string | null {
   return match ? match[1]! : null;
 }
 
-export type DayTypeaheadResult = {
+type DayTypeaheadResult = {
   nextBuffer: string;
   commitDay: number | null;
   pendingDay: number | null;

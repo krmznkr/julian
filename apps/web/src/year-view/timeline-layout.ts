@@ -50,7 +50,7 @@ export function timelineLabelPx(title: string): number {
 /** A bar this wide keeps its title inside even when it has to truncate. */
 const LONG_BAR_PX = 64;
 
-export type TimelineLabelMode = "inside" | "outside";
+type TimelineLabelMode = "inside" | "outside";
 
 /**
  * Where a bar's title goes: inside when it fits (or the bar is long enough to
@@ -104,7 +104,7 @@ export function formatTimelineRange(year: number, firstIndex: number, lastIndex:
     : `${short(first)} ${first.getDate()} – ${short(last)} ${last.getDate()}, ${year}`;
 }
 
-export type TimelineMove = "left" | "right" | "up" | "down" | "home" | "end";
+type TimelineMove = "left" | "right" | "up" | "down" | "home" | "end";
 
 /**
  * The bar keyboard focus moves to. Left and right walk a calendar's bars in

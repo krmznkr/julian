@@ -2,9 +2,9 @@ import { clampCell, type KeyboardCell } from "@/year-view/year-grid-keyboard";
 import { MAX_YEAR, MIN_YEAR } from "@/year-view/constants";
 
 /** The year view's two layouts: the month-column grid and the timeline. */
-export type YearViewMode = "grid" | "timeline";
+type YearViewMode = "grid" | "timeline";
 
-export type YearViewSearch = {
+type YearViewSearch = {
   month?: number | undefined;
   day?: number | undefined;
   details?: boolean | undefined;
