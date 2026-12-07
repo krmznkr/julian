@@ -120,7 +120,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@sentry/browser": "11.23.0",
-        "posthog-js": "1.457.7",
+        "posthog-js": "1.457.10",
       },
       "devDependencies": {
         "@julian/config": "workspace:*",
@@ -1526,7 +1526,7 @@
 
     "postcss": ["postcss@8.5.34", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.4" } }, "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw=="],
 
-    "posthog-js": ["posthog-js@1.457.7", "", { "dependencies": { "@posthog/browser-common": "^0.15.5", "@posthog/core": "^1.71.1", "@posthog/types": "^1.428.1", "core-js": "^3.49.0", "dompurify": "^3.4.18", "fflate": "^0.4.8", "preact": "^10.29.3", "query-selector-shadow-dom": "^1.0.1", "web-vitals": "^6.2.1", "web-vitals-soft-navs": "npm:web-vitals@6.2.1" }, "peerDependencies": { "@types/react": ">=16.8.0", "react": ">=16.8.0" }, "optionalPeers": ["@types/react", "react"] }, "sha512-s3x3wVGF/vE/siRJ973ZGFsOqFkeq1i0y8sMZFkqy0UxmCiwzO0CeOAzWq4XooRcyIhpI6IPrlIwxAEheuGiLg=="],
+    "posthog-js": ["posthog-js@1.457.10", "", { "dependencies": { "@posthog/browser-common": "^0.15.5", "@posthog/core": "^1.71.3", "@posthog/types": "^1.428.1", "core-js": "^3.49.0", "dompurify": "^3.4.18", "fflate": "^0.4.8", "preact": "^10.29.3", "query-selector-shadow-dom": "^1.0.1", "web-vitals": "^6.2.1", "web-vitals-soft-navs": "npm:web-vitals@6.2.1" }, "peerDependencies": { "@types/react": ">=16.8.0", "react": ">=16.8.0" }, "optionalPeers": ["@types/react", "react"] }, "sha512-t/t4XFFuY4DyRxkcrYSmjOWPuD42iegV6r7cIAgxq5Tx4U7Eyx6p2Mjp8oxoUZgtIjL3URV0da1cSBi7YAdACQ=="],
 
     "powershell-utils": ["powershell-utils@0.2.1", "", {}, "sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A=="],
 

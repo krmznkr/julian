@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@sentry/browser": "11.23.0",
-    "posthog-js": "1.457.7"
+    "posthog-js": "1.457.10"
   },
   "devDependencies": {
     "@julian/config": "workspace:*",
