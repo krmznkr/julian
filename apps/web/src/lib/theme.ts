@@ -1,4 +1,4 @@
-export type ThemeMode = "system" | "light" | "dark";
+type ThemeMode = "system" | "light" | "dark";
 
 export function nextThemeMode(theme: string | undefined): ThemeMode {
   if (theme === "system" || theme === undefined) return "light";

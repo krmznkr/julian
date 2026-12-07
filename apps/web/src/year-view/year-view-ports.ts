@@ -10,12 +10,12 @@ import type { CalendarEvent, CalendarSummary, ColumnSpan } from "@julian/domain"
  * Why a load or a write failed. Every adapter's typed errors carry a tag and a
  * message for the user; the year view needs nothing more from them.
  */
-export type YearViewFailure = {
+type YearViewFailure = {
   readonly _tag: string;
   readonly message: string;
 };
 
-export type YearSourceFailure = {
+type YearSourceFailure = {
   readonly source: string;
   readonly message: string;
 };
