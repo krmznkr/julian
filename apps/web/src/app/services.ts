@@ -27,7 +27,7 @@ export class CalendarFailure extends Schema.TaggedError<CalendarFailure>()("Cale
   message: Schema.String,
 }) {}
 
-export type BootInfo = Pick<
+type BootInfo = Pick<
   Model,
   | "today"
   | "width"
