@@ -19,6 +19,11 @@ updates:
       # entry (TS2307 in infra typecheck). Moving infra needs its own migration.
       - dependency-name: alchemy
         versions: [">=2.0.0-beta.84"]
+      # 4.x renames the binary to `sentry` and drops --org/--project from the
+      # sourcemaps upload used by apps/web `sentry:sourcemaps`. Migrate the
+      # script and test the upload with the deploy token first.
+      - dependency-name: "@sentry/cli"
+        versions: [">=4 <5"]
     groups:
       bun-minor-and-patch:
         update-types: [minor, patch]
