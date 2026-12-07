@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/krmznkr/julian/compare/v0.9.0...v0.10.0) (2026-12-07)
+
+
+### Features
+
+* **web:** give the year view a calmer, cleaner look ([#143](https://github.com/krmznkr/julian/issues/143)) ([b03c2cb](https://github.com/krmznkr/julian/commit/b03c2cbf5628635d13a4b83131462fbc00c79702))
+
 ## [0.9.0](https://github.com/krmznkr/julian/compare/v0.8.1...v0.9.0) (2026-12-05)
 
 
