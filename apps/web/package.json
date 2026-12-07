@@ -29,7 +29,7 @@
     "@julian/config": "workspace:*",
     "@julian/marketing": "workspace:*",
     "@julian/release": "workspace:*",
-    "@sentry/cli": "3.8.2",
+    "@sentry/cli": "4.0.1",
     "@tailwindcss/vite": "4.3.5",
     "jsdom": "31.0.1",
     "tailwindcss": "4.3.5",
