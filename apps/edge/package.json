@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@julian/security": "workspace:*",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@julian/config": "workspace:*",
-    "wrangler": "4.171.0"
+    "wrangler": "4.173.1"
   }
 }
