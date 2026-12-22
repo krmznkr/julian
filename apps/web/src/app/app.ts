@@ -1,18 +1,14 @@
 import type { Command, Component } from "effect/ui";
 import {
   addDays,
-  buildTimelineRows,
   getDefaultWritableCalendar,
   INITIAL_YEAR_VIEW_COLUMNS,
   maxYearViewColumns,
   moveAllDayDates,
   parseDateInput,
-  shiftTimelineWindow,
-  TIMELINE_ZOOMS,
   toDateInputValue,
   YEAR_VIEW_EXTEND_COLUMNS,
 } from "@julian/domain";
-import { adjacentTimelineBar, stepZoom, windowStartIndex } from "@/year-view/timeline-layout";
 import {
   clampCell,
   daysInMonth,
@@ -37,7 +33,6 @@ import {
   PersistSelection,
   Preference,
   RevealDate,
-  RevealTimeline,
   SaveSidebar,
   TourTick,
   focusRef,
@@ -51,7 +46,6 @@ import {
   EventTitle,
   MainContent,
   MoveDate,
-  TimelineBar,
   YearApplication,
   type FocusTarget,
 } from "./refs";
@@ -63,9 +57,7 @@ import {
   initialModel,
   isPending,
   selectedEvent,
-  timelineEnd,
   usesRows,
-  visibleEvents,
   type Dialog,
   type Model,
 } from "./model";
@@ -108,7 +100,7 @@ const relayout = (model: Model, next: Model): Result =>
     ? { model: next }
     : {
         model: { ...next, ...monthWindow(next, cellFor(next.date).month, false) },
-        commands: next.mode === "grid" ? [RevealDate.make({ date: next.date, focus: false })] : [],
+        commands: [RevealDate.make({ date: next.date, focus: false })],
       };
 // LoadYear runs in switch mode, so a load still in flight is interrupted and
 // stops calling Google for a year nobody is looking at. Its result would be
@@ -126,7 +118,7 @@ const loadYear = (model: Model, reset = false): Result => ({
     }),
   ],
 });
-// Once the grid or timeline reaches its last loaded month, the next months load
+// Once the grid reaches its last loaded month, the next months load
 // and append, so scrolling right never runs out of months.
 const extendYear = (model: Model, reach: number): Result => {
   const to = Math.min(model.columns + YEAR_VIEW_EXTEND_COLUMNS, maxYearViewColumns(model.year));
@@ -153,10 +145,6 @@ const extendYear = (model: Model, reach: number): Result => {
     ],
   };
 };
-// How far right the view reaches: the grid's last scrolled-to column, or the
-// last loaded month while the timeline sits near its edge.
-const reach = (model: Model) =>
-  model.mode === "timeline" && model.timelineNearEnd ? model.columns : model.lastMonth;
 // A new year starts again from its own months and the next year's preview.
 const freshYear = { events: [], hydrated: false, columns: INITIAL_YEAR_VIEW_COLUMNS } as const;
 const navigate = (href: string, replace: boolean): AppCommand => Navigate.make({ href, replace });
@@ -192,7 +180,6 @@ const navigateTo = (
   date: string,
   details = model.details,
   replace = true,
-  mode = model.mode,
 ): Result => {
   const year = Number(date.slice(0, 4));
   if (year < 1970 || year > 2100) return { model };
@@ -203,13 +190,11 @@ const navigateTo = (
     year,
     date,
     details,
-    mode,
     yearInput: String(year),
     digits: "",
     selectedKey: details ? model.selectedKey : null,
     ...monthWindow(model, cell.month, !changedYear),
     ...(changedYear ? { ...freshYear, selectedKey: null } : {}),
-    timelineStart: windowStartIndex(model.zoom, parseDateInput(date), year),
   };
   const pending = changedYear ? loadYear(next) : { model: next, commands: [] };
   const selected = details
@@ -222,9 +207,7 @@ const navigateTo = (
     commands: [
       ...(pending.commands ?? []),
       navigate(calendarHref(next), replace),
-      ...(mode === "grid"
-        ? [RevealDate.make({ date, focus: true })]
-        : [RevealTimeline.make({ index: next.timelineStart, focus: true })]),
+      RevealDate.make({ date, focus: true }),
     ],
   };
 };
@@ -238,7 +221,6 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
     href: route.page === "callback" ? "/auth/callback" : href,
     yearInput: String(route.year),
     ...monthWindow(model, cellFor(route.date).month, !changed),
-    timelineStart: windowStartIndex(model.zoom, parseDateInput(route.date), route.year),
     ...(changed ? { ...freshYear, selectedKey: null, dialog: "none", query: "" } : {}),
   };
   if (route.page === "callback")
@@ -270,9 +252,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
       (!url.searchParams.has("month") && !url.searchParams.has("day"))
         ? [navigate(calendarHref(next), true)]
         : []),
-      ...(route.mode === "grid"
-        ? [RevealDate.make({ date: route.date, focus: true })]
-        : [RevealTimeline.make({ index: next.timelineStart, focus: true })]),
+      RevealDate.make({ date: route.date, focus: true }),
     ],
   };
 };
@@ -350,14 +330,6 @@ const action = (model: Model, name: string): Result => {
   switch (name) {
     case "today":
       return navigateTo(model, model.today, false, false);
-    case "toggle-mode":
-      return navigateTo(
-        model,
-        model.date,
-        false,
-        true,
-        model.mode === "grid" ? "timeline" : "grid",
-      );
     case "previous-year":
     case "next-year": {
       const year = model.year + (name === "next-year" ? 1 : -1);
@@ -449,19 +421,6 @@ const action = (model: Model, name: string): Result => {
         : event?.calendarId === "__google_tasks__"
           ? action(model, "open-day")
           : { model };
-    case "previous-window":
-    case "next-window":
-      return navigateTo(
-        model,
-        toDateInputValue(
-          shiftTimelineWindow(
-            model.zoom,
-            parseDateInput(model.date),
-            name === "next-window" ? 1 : -1,
-          ),
-        ),
-        false,
-      );
     case "tour":
       return model.tourRunning
         ? { model: { ...model, tourRunning: false, tour: 0 } }
@@ -488,42 +447,11 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   if (lower === "s") return action(model, "sidebar");
   if (lower === "t") return action(model, shift ? "theme" : "today");
   if (lower === "r") return action(model, "refresh");
-  if (lower === "v")
-    return navigateTo(model, model.date, false, true, model.mode === "grid" ? "timeline" : "grid");
   if (lower === "n") return action(model, "create");
   if (lower === "e") return action(model, "edit");
   if (lower === "m") return action(model, "move");
   if (mod && key === "Backspace") return action(model, "delete");
   if (area === "sidebar" || area === "toolbar") return { model };
-  if (model.mode === "timeline") {
-    if (key === "+" || key === "=" || key === "-")
-      return update(
-        model,
-        Message.ChangedZoom({ zoom: stepZoom(TIMELINE_ZOOMS, model.zoom, key === "-" ? 1 : -1) }),
-      );
-    if (key === "[" || key === "]")
-      return action(model, key === "[" ? "previous-window" : "next-window");
-    if (key.startsWith("Arrow") && model.timelineKey) {
-      const rows = buildTimelineRows(
-        visibleEvents(model),
-        model.selectedCalendarIds,
-        model.year,
-        undefined,
-        timelineEnd(model),
-      );
-      const next = adjacentTimelineBar(
-        rows,
-        model.timelineKey,
-        key.slice(5).toLowerCase() as "left" | "right" | "up" | "down",
-      );
-      return next
-        ? {
-            model: { ...model, timelineKey: next, selectedKey: next },
-            commands: [focusRef(TimelineBar.at(next))],
-          }
-        : { model };
-    }
-  }
   if (key === "Enter")
     return shift
       ? action(model, "open-day")
@@ -703,12 +631,12 @@ export const update = (model: Model, message: Message): Result =>
         : undefined;
       const extended = extendYear(
         { ...next, selectedKey: selected ? eventKey(selected) : null },
-        reach(model),
+        model.lastMonth,
       );
       return {
         model: extended.model,
         commands: [
-          ...(model.mode === "grid" ? [RevealDate.make({ date: model.date, focus: true })] : []),
+          RevealDate.make({ date: model.date, focus: true }),
           ...(extended.commands ?? []),
         ],
       };
@@ -741,7 +669,7 @@ export const update = (model: Model, message: Message): Result =>
           columns: to,
           extending: "idle",
         },
-        reach(model),
+        model.lastMonth,
       );
     },
     // A failed span stays off until the next load, so scrolling does not retry it in a loop.
@@ -769,7 +697,6 @@ export const update = (model: Model, message: Message): Result =>
           "refresh",
           "sidebar",
           "theme",
-          "toggle-mode",
           "previous-year",
           "next-year",
           "connect",
@@ -799,10 +726,10 @@ export const update = (model: Model, message: Message): Result =>
         Number(event.start.slice(0, 4)) >= model.year
           ? event.start.slice(0, 10)
           : `${model.year}-01-01`;
-      const result = navigateTo({ ...model, selectedKey: key, timelineKey: key }, date, true);
-      return { ...result, model: { ...result.model, selectedKey: key, timelineKey: key } };
+      const result = navigateTo({ ...model, selectedKey: key }, date, true);
+      return { ...result, model: { ...result.model, selectedKey: key } };
     },
-    SelectedEvent: ({ key }) => ({ model: { ...model, selectedKey: key, timelineKey: key } }),
+    SelectedEvent: ({ key }) => ({ model: { ...model, selectedKey: key } }),
     ClickedCalendar: ({ id }) => {
       const selected = model.selectedCalendarIds.includes(id)
         ? model.selectedCalendarIds.filter((item) => item !== id)
@@ -818,22 +745,8 @@ export const update = (model: Model, message: Message): Result =>
         ],
       };
     },
-    ChangedMode: ({ mode }) => navigateTo(model, model.date, false, true, mode),
     SelectedMonth: ({ month }) =>
       navigateTo(model, `${model.year}-${String(month + 1).padStart(2, "0")}-01`, false),
-    ChangedZoom: ({ zoom }) => ({
-      model: {
-        ...model,
-        zoom,
-        timelineStart: windowStartIndex(zoom, parseDateInput(model.date), model.year),
-      },
-      commands: [
-        RevealTimeline.make({
-          index: windowStartIndex(zoom, parseDateInput(model.date), model.year),
-          focus: false,
-        }),
-      ],
-    }),
     ChangedSetting: ({ field, value }) => ({
       model: { ...model, [field]: value },
       commands: [Preference.make({ key: `julian.settings.${field}`, value })],
@@ -913,11 +826,6 @@ export const update = (model: Model, message: Message): Result =>
       width >= 768 && model.dialog === "calendars"
         ? overlay({ ...model, width }, "none")
         : relayout(model, { ...model, width }),
-    ScrolledTimeline: ({ nearEnd }) => {
-      const next =
-        nearEnd === model.timelineNearEnd ? model : { ...model, timelineNearEnd: nearEnd };
-      return nearEnd ? extendYear(next, next.columns) : { model: next };
-    },
     ScrolledGrid: ({ first, last }) =>
       extendYear(
         first === model.firstMonth && last === model.lastMonth

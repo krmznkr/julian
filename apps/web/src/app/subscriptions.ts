@@ -21,9 +21,6 @@ const keys = new Set([
   "/",
   "[",
   "]",
-  "+",
-  "=",
-  "-",
   "Backspace",
   "n",
   "e",
@@ -31,7 +28,6 @@ const keys = new Set([
   "t",
   "r",
   "s",
-  "v",
   "k",
 ]);
 export const keyMessage = (event: KeyboardEvent): Option.Option<Message> => {
@@ -114,18 +110,6 @@ export const gridScroll = (event: Event): Option.Option<Message> => {
   );
 };
 
-// Within a screen of the timeline's right edge, the next months should load.
-export const timelineScroll = (event: Event): Option.Option<Message> => {
-  const root = event.target;
-  return root instanceof HTMLElement && root.matches("[data-timeline-root]")
-    ? Option.some(
-        Message.ScrolledTimeline({
-          nearEnd: root.scrollWidth - root.scrollLeft - root.clientWidth <= root.clientWidth,
-        }),
-      )
-    : Option.none();
-};
-
 // Primary clicks on same-window links stay in the app, as the browser would
 // follow them; modified clicks and downloads keep their native behaviour.
 export const linkMessage = (event: Event): Option.Option<Message> => {
@@ -178,10 +162,6 @@ export const subscriptions = () => [
     ),
   ),
   Subscription.make("scrolling", page("document", "scroll", gridScroll, { capture: true })),
-  Subscription.make(
-    "timeline-scrolling",
-    page("document", "scroll", timelineScroll, { capture: true }),
-  ),
   Subscription.make(
     "before-print",
     page("window", "beforeprint", always(Message.ChangedPrint({ printing: true }))),

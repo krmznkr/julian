@@ -6,7 +6,6 @@ import {
   INITIAL_YEAR_VIEW_COLUMNS,
   isWritableCalendar,
   overlapsYear,
-  startOfColumn,
 } from "@julian/domain";
 
 // Google adapters may include an explicit undefined for optional wire fields.
@@ -35,7 +34,6 @@ export const Calendar = Schema.Struct({
   primary: Schema.optional(Schema.Boolean),
 });
 const Failure = Schema.Struct({ source: Schema.String, message: Schema.String });
-const Mode = Schema.Literals(["grid", "timeline"]);
 const Page = Schema.Literals([
   "loading",
   "calendar",
@@ -56,14 +54,12 @@ const Dialog = Schema.Literals([
   "calendars",
 ]);
 export type Dialog = typeof Dialog.Type;
-const Zoom = Schema.Literals(["week", "month", "quarter", "year"]);
 export const Model = Schema.Struct({
   page: Page,
   href: Schema.String,
   year: Schema.Number,
   date: Schema.String,
   today: Schema.String,
-  mode: Mode,
   details: Schema.Boolean,
   selectedKey: Schema.NullOr(Schema.String),
   calendars: Schema.Array(Calendar),
@@ -92,16 +88,11 @@ export const Model = Schema.Struct({
   columns: Schema.Number,
   // Whether more columns are on their way, or failed until the next load.
   extending: Schema.Literals(["idle", "loading", "failed"]),
-  // The timeline sits near its right edge, so finished loads should extend it.
-  timelineNearEnd: Schema.Boolean,
   printing: Schema.Boolean,
   theme: Schema.Literals(["system", "light", "dark"]),
   fontSize: Schema.String,
   density: Schema.String,
   platform: Schema.String,
-  zoom: Zoom,
-  timelineStart: Schema.Number,
-  timelineKey: Schema.NullOr(Schema.String),
   nextMoveId: Schema.Number,
   pending: Schema.Array(
     Schema.Struct({
@@ -145,12 +136,9 @@ const Action = Schema.Literals([
   "reset-demo",
   "tour",
   "fail-next",
-  "previous-window",
-  "next-window",
   "open-event",
   "open-day",
   "dismiss-error",
-  "toggle-mode",
 ]);
 export const Message = UiSchema.TaggedEnum({
   Booted: {
@@ -202,10 +190,8 @@ export const Message = UiSchema.TaggedEnum({
   ClickedEvent: { key: Schema.String },
   SelectedEvent: { key: Schema.String },
   ClickedCalendar: { id: Schema.String },
-  ChangedMode: { mode: Mode },
   SelectedMonth: { month: Schema.Number },
   SubmittedCommand: {},
-  ChangedZoom: { zoom: Zoom },
   ChangedSetting: { field: Schema.Literals(["fontSize", "density"]), value: Schema.String },
   PressedKey: {
     key: Schema.String,
@@ -229,8 +215,6 @@ export const Message = UiSchema.TaggedEnum({
   DroppedEvent: { key: Schema.String, date: Schema.String },
   ChangedViewport: { width: Schema.Number },
   ScrolledGrid: { first: Schema.Number, last: Schema.Number },
-  // Whether the timeline is scrolled within a screen of its right edge.
-  ScrolledTimeline: { nearEnd: Schema.Boolean },
   ChangedPrint: { printing: Schema.Boolean },
   ChangedSystemTheme: { dark: Schema.Boolean },
   SucceededAuth: {},
@@ -261,10 +245,6 @@ export const visibleEvents = (model: Model) =>
 // Loads also carry the months after December; counts cover the year itself.
 export const visibleYearEventCount = (model: Model) =>
   visibleEvents(model).filter((event) => overlapsYear(event, model.year)).length;
-/** The months the timeline spans: the year's twelve, then those loaded after it (not in print). */
-export const timelineColumns = (model: Model) => (model.printing ? 12 : model.columns);
-/** Where the timeline stops: the first day after its last month. */
-export const timelineEnd = (model: Model) => startOfColumn(model.year, timelineColumns(model));
 export const eventsForDate = (model: Model): readonly Event[] => {
   const visible = visibleEvents(model);
   const segments =
@@ -283,7 +263,6 @@ export const initialModel = (href = ""): Model => ({
   year: 2026,
   date: "2026-01-01",
   today: "2026-01-01",
-  mode: "grid",
   details: false,
   selectedKey: null,
   calendars: [],
@@ -310,15 +289,11 @@ export const initialModel = (href = ""): Model => ({
   lastMonth: 11,
   columns: INITIAL_YEAR_VIEW_COLUMNS,
   extending: "idle",
-  timelineNearEnd: false,
   printing: false,
   theme: "system",
   fontSize: "medium",
   density: "comfortable",
   platform: "",
-  zoom: "quarter",
-  timelineStart: 0,
-  timelineKey: null,
   nextMoveId: 0,
   pending: [],
   failNextMove: false,

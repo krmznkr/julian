@@ -214,9 +214,9 @@ export const dayDetails = (model: Model, h: Builder) => {
   const activeKey = selected ? eventKey(selected) : undefined;
   const label = dateLabel(model.date);
   // Phones have no room beside the day, so the panel sits at the bottom.
-  const anchored = model.mode === "grid" && model.width >= 640;
+  const anchored = model.width >= 640;
   const panel = h.div
-    .key(`day-panel-${model.mode}-${model.date}`)
+    .key(`day-panel-${model.date}`)
     .id("day-details")
     .attr("role", "dialog")
     .attr("aria-modal", "true")

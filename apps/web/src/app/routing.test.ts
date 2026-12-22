@@ -23,19 +23,23 @@ describe("routes", () => {
   ] as const)("resolves %s", (href, connected, page, year, date) => {
     expect(resolveRoute(href, "2026-03-10", connected)).toMatchObject({ page, year, date });
   });
-  it("round-trips focus, details and layout", () => {
+  it("opens old timeline links in the grid and drops the parameter", () => {
+    const route = resolveRoute("/demo/2026?month=5&day=2&view=timeline", "2026-03-10", false);
+    expect(route).toMatchObject({ page: "demo", date: "2026-05-02" });
+    if (route.page !== "demo") throw new Error("expected the demo");
+    expect(calendarHref(route)).toBe("/demo/2026?month=5&day=2&details=false");
+  });
+  it("round-trips focus and details", () => {
     const href = calendarHref({
       page: "demo",
       year: 2026,
       date: "2026-10-27",
       details: true,
-      mode: "timeline",
     });
     expect(resolveRoute(href, "2026-03-10", false)).toMatchObject({
       page: "demo",
       date: "2026-10-27",
       details: true,
-      mode: "timeline",
     });
     expect(
       calendarHref({
@@ -43,7 +47,6 @@ describe("routes", () => {
         year: 2026,
         date: "2026-01-02",
         details: false,
-        mode: "grid",
       }),
     ).toBe("/2026?month=1&day=2&details=false");
   });

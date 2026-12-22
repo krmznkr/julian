@@ -23,7 +23,7 @@ const seed: Model = {
   selectedCalendarIds: demo.calendars.map((calendar) => calendar.id),
 };
 const { role } = HtmlLocator;
-const { attr, tag, text } = Locator;
+const { attr, text } = Locator;
 
 // A Scene renders the real view from a given Model, with nothing running.
 const scene = (model: Model) =>
@@ -196,14 +196,6 @@ describe("view", () => {
     }),
   );
 
-  it.effect("the timeline marks search matches in bar titles", () =>
-    Effect.gen(function* () {
-      (yield* scene({ ...seed, mode: "timeline", query: "sprint" }))
-        .expect(tag("mark"))
-        .toHaveText(/Sprint/i);
-    }),
-  );
-
   it.effect("grid day details anchor beside the selected day", () =>
     Effect.gen(function* () {
       (yield* scene({ ...seed, details: true, date: "2026-03-11" }))
@@ -213,15 +205,15 @@ describe("view", () => {
     }),
   );
 
-  it.effect("timeline day details sit centered and show read-only events", () =>
+  it.effect("day details show read-only events", () =>
     Effect.gen(function* () {
       (yield* scene({
         ...seed,
-        mode: "timeline",
         details: true,
         date: "2026-03-11",
         calendars: [],
       }))
+        .expectMount(AnchorDayPanel({ cellId: "year-grid-cell-2026-2-11" }))
         .expect(role("dialog", { name: "March 11 events" }))
         .toExist();
     }),

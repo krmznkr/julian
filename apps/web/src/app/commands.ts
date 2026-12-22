@@ -4,7 +4,7 @@ import { HtmlCommand } from "effect/ui/html";
 import { moveAllDayDates } from "@julian/domain";
 import { CalendarPorts, CalendarFailure } from "./services";
 import { Calendar, Event, Message } from "./model";
-import { TimelineScroller, YearApplication, type FocusTarget } from "./refs";
+import { YearApplication, type FocusTarget } from "./refs";
 
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class Boot extends Command.Service<Boot>()("julian/Boot", { success: Message }) {
@@ -277,26 +277,6 @@ export const commandLayers = [
 /** Focuses `ref` once the render that asked for it is on screen. */
 export const focusRef = (ref: FocusTarget, preventScroll = false) =>
   HtmlCommand.Focus.make({ ref, options: { preventScroll } }).pipe(Command.asNoop);
-
-export const RevealTimeline = Command.make(
-  "RevealTimeline",
-  { args: { index: Schema.Number, focus: Schema.Boolean } },
-  ({ index, focus }) =>
-    Effect.gen(function* () {
-      const refs = yield* Renderer.Refs;
-      const root = yield* refs.lookup(TimelineScroller);
-      if (Option.isNone(root)) return Component.noop;
-      const scroller = root.value;
-      if (focus) scroller.focus({ preventScroll: true });
-      const track = scroller.querySelector<HTMLElement>(".timeline-track");
-      if (track)
-        scroller.scrollTo({
-          left: index * (Number.parseFloat(track.style.getPropertyValue("--day-width")) || 6),
-          behavior: "instant",
-        });
-      return Component.noop;
-    }),
-);
 
 export const RevealDate = Command.make(
   "RevealDate",

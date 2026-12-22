@@ -4,9 +4,8 @@ import { cn } from "@/lib/utils";
 import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, type Builder } from "./html";
 import { icon } from "./icons";
-import { readableTextOn } from "./timeline-view";
 import { DrawerConnect } from "./refs";
-import { buttonClass, calendarCheckboxClass } from "./ui";
+import { buttonClass, calendarCheckboxClass, readableTextOn } from "./ui";
 
 const googleAccount = (model: Model, h: Builder, drawer: boolean) => {
   const button = drawer
