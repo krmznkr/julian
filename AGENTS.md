@@ -59,16 +59,38 @@ Playwright run on Node. Always use `bun run <script>`: plain `bun build` and
 | `bun run quality:static`                | oxlint, oxfmt, fallow and every typecheck          |
 | `bun run test:coverage`                 | All unit tests with coverage thresholds            |
 | `bun run test:tz:dates`                 | Domain date tests in five time zones               |
-| `bun run build` then `test:e2e`         | Playwright and axe against the production build    |
+| `bun run build` then `test:e2e`         | Playwright and axe; CI runs the full suite         |
 | `bun run --cwd infra wrangler:generate` | Rewrite `apps/edge/wrangler.jsonc` from the config |
 
 ## Verifying a change
 
 Run the narrowest check that covers what you touched: the package's
-`test:run` and `typecheck`, and `bunx oxlint <files>`. Before opening a PR, run
-`bun run quality:static` and `bun run test:coverage`. Run `test:tz:dates` when
-you touch date code and `test:e2e` when you touch the year view, keyboard
-handling or layout. Say which checks you ran and which you skipped.
+`test:run` and `typecheck`, and `bunx oxlint <files>`. Run `test:tz:dates` when
+you touch date code. When you touch the year view, keyboard handling or layout,
+build and run the Playwright specs that cover it:
+
+```sh
+bun run --cwd apps/e2e playwright install --only-shell chromium
+bun run build
+bun run --cwd apps/e2e test:e2e src/<name>.spec.ts --workers=2
+```
+
+The install is instant when the browser is already there. Without it every spec
+fails.
+
+Then push and open the PR, as a draft if work remains. **CI runs the full
+end-to-end, coverage and static checks, so don't run the whole suites locally
+first.** CI takes a few minutes; a busy machine takes longer and times out tests
+that are fine. The PR is ready to merge only when CI is green.
+
+- **Keep the load low.** Use at most 2 Playwright workers, and don't run browser
+  tests alongside other heavy checks.
+- **Rerun a failed test once, alone.** If it passes, let CI decide. If it fails
+  again, read the error and fix the cause before running it again.
+- **Run anything that may take over a minute in the background**, so you can
+  still answer the maintainer.
+
+Say which checks you ran and which you left to CI.
 
 ## Things that cause real damage
 
