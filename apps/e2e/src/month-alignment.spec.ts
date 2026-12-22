@@ -26,16 +26,15 @@ test.use({ ...devices["Pixel 7"] });
 
 /**
  * Where a month column sits relative to the part of the grid a reader can see:
- * right of the sticky date gutter and inside the scroll container. Positive
- * `left`/`right` values are pixels hidden on that side.
+ * inside the scroll container. Positive `left`/`right` values are pixels hidden
+ * on that side.
  */
 async function monthPlacement(page: Page, month: number) {
   return page.evaluate((index) => {
     const grid = document.querySelector<HTMLElement>("[data-year-grid-root]");
-    const gutter = grid?.querySelector<HTMLElement>(".year-grid-height.sticky");
     const column = grid?.querySelector<HTMLElement>(`[data-month-column="${index}"]`);
-    if (!grid || !gutter || !column) return null;
-    const visibleLeft = gutter.getBoundingClientRect().right;
+    if (!grid || !column) return null;
+    const visibleLeft = grid.getBoundingClientRect().left;
     const visibleRight = grid.getBoundingClientRect().left + grid.clientWidth;
     const box = column.getBoundingClientRect();
     return {

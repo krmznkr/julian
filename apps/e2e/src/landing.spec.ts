@@ -20,16 +20,18 @@ test("hiding a calendar removes its events from the grid", async ({ demo: page }
   await expect(grid.getByRole("button")).not.toHaveCount(before);
 });
 
-test("the theme toggle cycles light, dark, and system", async ({ demo: page }) => {
+test("the theme toggle in Settings cycles light, dark, and system", async ({ demo: page }) => {
   const html = page.locator("html");
-  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Switch to light theme" }).click();
   await expect(html).toHaveClass(/\blight\b/);
-  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await settings.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(html).toHaveClass(/\bdark\b/);
-  await page.getByRole("button", { name: "Switch to system theme" }).click();
-  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
+  await settings.getByRole("button", { name: "Switch to system theme" }).click();
+  await expect(settings.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await settings.getByRole("button", { name: "Switch to light theme" }).click();
   await page.reload();
   await expect(html).toHaveClass(/\blight\b/);
 });

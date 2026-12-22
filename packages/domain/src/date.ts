@@ -47,7 +47,7 @@ export function clampDate(date: Date, min: Date, max: Date) {
   return date;
 }
 
-function startOfDay(date: Date) {
+export function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
 }
 

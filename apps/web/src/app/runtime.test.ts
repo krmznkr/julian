@@ -159,7 +159,7 @@ describe("the mounted application", () => {
     );
     await click("#dialog-close");
     await press("k", { metaKey: true });
-    await input("#command-search", "Appearance");
+    await input("#command-search", "Settings");
     await press("Enter");
     const font = document.querySelector<HTMLSelectElement>("#font-size")!;
     font.value = "large";
@@ -172,10 +172,18 @@ describe("the mounted application", () => {
     expect(document.documentElement.getAttribute("data-font-size")).toBe("large");
     expect(document.documentElement.getAttribute("data-density")).toBe("compact");
     await click("#dialog-close");
-    await click('[aria-label="Switch to light theme"]');
-    await click('[aria-label="Switch to dark theme"]');
+    await click('[aria-label="Settings"]');
+    const switchTheme = async (theme: string) => {
+      const button = Array.from(document.querySelectorAll<HTMLElement>("#app-dialog button")).find(
+        (item) => item.textContent === `Switch to ${theme} theme`,
+      );
+      button!.click();
+      await frames();
+    };
+    await switchTheme("light");
+    await switchTheme("dark");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-    await click('[aria-label="Switch to system theme"]');
+    await switchTheme("system");
     expect(localStorage.getItem("theme")).toBe("system");
   });
 

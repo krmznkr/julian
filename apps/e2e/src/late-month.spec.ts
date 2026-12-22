@@ -19,16 +19,15 @@ async function openDemoOn(page: Page, day: number) {
 /**
  * Pixels of a day's cell hidden on each side of the part of the grid a reader
  * can see: below the sticky header, above the scroll container's bottom
- * (excluding any scrollbar), right of the sticky date gutter.
+ * (excluding any scrollbar), and right of its left edge.
  */
 async function hiddenPixels(page: Page, day: number) {
   return page.evaluate(
     (id) => {
       const grid = document.querySelector<HTMLElement>("[data-year-grid-root]");
       const header = grid?.querySelector<HTMLElement>("[data-year-grid-header]");
-      const gutter = grid?.querySelector<HTMLElement>(".year-grid-height.sticky");
       const cell = document.getElementById(id);
-      if (!grid || !header || !gutter || !cell) return null;
+      if (!grid || !header || !cell) return null;
       const area = grid.getBoundingClientRect();
       const box = cell.getBoundingClientRect();
       return {
@@ -37,7 +36,7 @@ async function hiddenPixels(page: Page, day: number) {
           0,
           Math.round(box.bottom - (area.top + grid.clientTop + grid.clientHeight)),
         ),
-        left: Math.max(0, Math.round(gutter.getBoundingClientRect().right - box.left)),
+        left: Math.max(0, Math.round(area.left - box.left)),
         right: Math.max(
           0,
           Math.round(box.right - (area.left + grid.clientLeft + grid.clientWidth)),

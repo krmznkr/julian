@@ -105,7 +105,7 @@ bun run test:lighthouse
   in both themes from 320px to 1440px, and the privacy page's permission URLs wrapping only at a
   slash, from a 320px phone to a 1440px desktop), the link-preview tags and share image, the URL scheme, the demo, grid keyboard navigation,
   search, moving events by drag and keyboard, the one-page print, creating/renaming/deleting an
-  event, the theme toggle, shortcut-help labels for Linux, Windows and macOS (Ctrl or ⌘),
+  event, the theme toggle in Settings, shortcut-help labels for Linux, Windows and macOS (Ctrl or ⌘),
   day-number contrast in both themes, a Pixel 7 viewport with touch input, the
   narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, Ctrl/⌘K, resizing),
   the current month opening fully in view on phones, the demo banner and tour row staying compact on

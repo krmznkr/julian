@@ -15,7 +15,7 @@ const commandChoices = (model: Model): readonly Choice[] => [
   { name: "Show keyboard shortcuts", hint: "?", action: "help" },
   { name: "Toggle theme", hint: "Shift T", action: "theme" },
   { name: "Toggle sidebar", hint: "S", action: "sidebar" },
-  { name: "Appearance settings", action: "settings" },
+  { name: "Settings", action: "settings" },
   { name: "Previous year", action: "previous-year" },
   { name: "Next year", action: "next-year" },
   model.page === "calendar"

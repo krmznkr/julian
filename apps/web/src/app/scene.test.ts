@@ -57,11 +57,7 @@ describe("view", () => {
         .toExist()
         .expect(text("Loading calendar..."))
         .toExist();
-      (yield* scene({ ...seed, loading: true }))
-        .expect(text("Loading events..."))
-        .toExist()
-        .expect(text("Loading"))
-        .toExist();
+      (yield* scene({ ...seed, loading: true })).expect(text("Loading events...")).toExist();
       (yield* scene({ ...seed, calendars: [], selectedCalendarIds: [], events: [] }))
         .expect(text("Connect Google Calendar to see your calendars and events."))
         .toExist();

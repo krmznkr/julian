@@ -3,18 +3,14 @@ import {
   ChartNoAxesGantt,
   ChevronLeft,
   ChevronRight,
-  Laptop,
   LayoutGrid,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Settings2,
-  Sun,
   X,
 } from "lucide";
 import { modKeyLabel } from "@/year-view/year-grid-keyboard";
-import { nextThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, monthName, type Builder, type Content } from "./html";
@@ -38,42 +34,34 @@ const TOUR_CAPTIONS = [
   "Open commands to jump to a month or change the view.",
 ];
 
-const syncBadge = (model: Model) =>
-  model.loading
-    ? { kind: "syncing", label: "Loading" }
-    : model.failures.length > 0
-      ? {
-          kind: "issues",
-          label:
-            model.failures.length === 1
-              ? `Could not load ${model.failures[0]?.source ?? "one calendar"}`
-              : `Could not load ${model.failures.length} calendars`,
-        }
-      : { kind: "synced", label: "Local" };
+const failureLabel = (model: Model) =>
+  model.failures.length === 0
+    ? null
+    : model.failures.length === 1
+      ? `Could not load ${model.failures[0]?.source ?? "one calendar"}`
+      : `Could not load ${model.failures.length} calendars`;
 
-const syncBadgeView = (model: Model, h: Builder) => {
-  const badge = syncBadge(model);
-  return h.span
-    .class(
-      "inline-flex min-w-0 items-center gap-2 rounded-full border border-border/70 bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-foreground max-w-[9rem] md:max-w-[5.5rem] lg:max-w-[9rem] 2xl:max-w-[14rem]",
-    )
+// The live region stays mounted so a failure is announced when it appears.
+// Loading has its own notice over the calendar, and a synced year needs none.
+const syncFailure = (model: Model, h: Builder) => {
+  const label = failureLabel(model);
+  return h.div
+    .class("min-w-0")
     .attr("role", "status")
     .attr("aria-live", "polite")
     .attr("aria-atomic", "true")
     .children(
-      h.span
-        .class(
-          cn(
-            "size-1.5 shrink-0 rounded-full",
-            badge.kind === "issues"
-              ? "bg-destructive/70"
-              : badge.kind === "syncing"
-                ? "bg-amber-500/80"
-                : "bg-emerald-500/80",
+      label &&
+        h.span
+          .class(
+            "inline-flex max-w-[9rem] min-w-0 items-center gap-2 rounded-full border border-destructive/40 bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-foreground md:max-w-[5.5rem] lg:max-w-[9rem] 2xl:max-w-[14rem]",
+          )
+          .children(
+            h.span
+              .class("size-1.5 shrink-0 rounded-full bg-destructive/70")
+              .attr("aria-hidden", "true"),
+            h.span.class("min-w-0 truncate").attr("title", label).children(label),
           ),
-        )
-        .attr("aria-hidden", "true"),
-      h.span.class("min-w-0 truncate").attr("title", badge.label).children(badge.label),
     );
 };
 
@@ -197,7 +185,7 @@ const topBarActions = (model: Model, h: Builder) => [
     .attr("title", "Go to today")
     .on("click", act("today"))
     .children(icon(h, CalendarDays), h.span.class("hidden lg:inline").children("Today")),
-  h.div.class("hidden md:block").children(syncBadgeView(model, h)),
+  h.div.class("hidden md:block").children(syncFailure(model, h)),
   model.mode === "grid" &&
     h.select
       .class("h-9 rounded-lg border border-border/60 bg-background px-2 text-xs md:hidden")
@@ -221,27 +209,27 @@ const topBarActions = (model: Model, h: Builder) => [
     ),
 ];
 
+// One box: type to filter the events on screen, or open the commands from its end.
 const search = (model: Model, h: Builder) => {
   const count = visibleYearEventCount(model);
   return h.div
-    .class("relative flex items-center")
+    .class(
+      "flex h-8 w-28 items-center rounded-lg border border-border/60 bg-muted/30 pr-1 pl-2 focus-within:ring-2 focus-within:ring-ring/50 sm:w-40 lg:w-52 xl:w-64",
+    )
     .attr("role", "search")
     .children(
-      icon(h, Search, "pointer-events-none absolute left-2 size-3.5 text-muted-foreground"),
+      icon(h, Search, "pointer-events-none size-3.5 shrink-0 text-muted-foreground"),
       h.input
         .id("event-search")
         .ref(EventSearch)
         .attr("type", "search")
         .attr("aria-label", "Search events")
         .attr("aria-keyshortcuts", "/")
-        .attr("placeholder", model.width < 1280 ? "Search" : "Search  /")
+        .attr("placeholder", model.width < 1024 ? "Search" : "Search events  /")
         .value(model.query)
         .on("input", ({ value }) => Message.ChangedField({ field: "query", value }))
         .class(
-          cn(
-            model.query ? "pr-7" : "pr-2",
-            "h-8 w-28 rounded-lg border border-border/60 bg-muted/30 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-40 md:w-24 lg:w-32 xl:w-40 [&::-webkit-search-cancel-button]:hidden",
-          ),
+          "h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden",
         ),
       model.query &&
         h.button
@@ -249,9 +237,22 @@ const search = (model: Model, h: Builder) => {
           .attr("aria-label", "Clear search")
           .on("click", act("clear-search"))
           .class(
-            "absolute right-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+            "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none max-md:size-8",
           )
           .children(icon(h, X, "size-3.5")),
+      h.button
+        .attr("type", "button")
+        .attr("aria-haspopup", "dialog")
+        .attr("aria-expanded", `${model.dialog === "commands"}`)
+        .attr("title", `Commands (${modKeyLabel(model.platform)}K)`)
+        .on("click", act("commands"))
+        .class(
+          "hidden h-6 shrink-0 items-center rounded-md px-1.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:inline-flex",
+        )
+        .children(
+          h.span.class("sr-only").children("Commands"),
+          h.kbd.class("font-mono").children(`${modKeyLabel(model.platform)}K`),
+        ),
       h.span
         .attr("aria-live", "polite")
         .class("sr-only")
@@ -261,63 +262,18 @@ const search = (model: Model, h: Builder) => {
     );
 };
 
-const themeToggle = (model: Model, h: Builder) =>
+const topBarTrailing = (model: Model, h: Builder) => [
+  h.div.class("md:hidden").children(syncFailure(model, h)),
   h.button
     .attr("type", "button")
-    .attr("aria-label", `Switch to ${nextThemeMode(model.theme)} theme`)
-    .on("click", act("theme"))
-    .class(
-      buttonClass(
-        "ghost",
-        "icon-sm",
-        "border border-transparent text-foreground/90 hover:border-border/70",
-      ),
-    )
-    .children(icon(h, model.theme === "system" ? Laptop : model.theme === "dark" ? Sun : Moon));
-
-const topBarTrailing = (model: Model, h: Builder) =>
-  h.div.class("flex items-center justify-end gap-2 text-foreground/60").children(
-    h.div.class("md:hidden").children(syncBadgeView(model, h)),
-    h.button
-      .attr("type", "button")
-      .attr("aria-haspopup", "dialog")
-      .attr("aria-expanded", `${model.dialog === "commands"}`)
-      .attr("title", `Commands (${modKeyLabel(model.platform)}K)`)
-      .on("click", act("commands"))
-      .class(
-        "hidden h-8 items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:inline-flex 2xl:min-w-[9.5rem]",
-      )
-      .children(
-        h.span.class("sr-only 2xl:not-sr-only 2xl:truncate").children("Commands"),
-        h.kbd
-          .class(
-            "ml-auto rounded border border-border/60 bg-background/80 px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground",
-          )
-          .children(`${modKeyLabel(model.platform)}K`),
-      ),
-    h.button
-      .attr("type", "button")
-      .attr("aria-pressed", `${model.dialog === "help"}`)
-      .attr("aria-label", "Show keyboard shortcuts")
-      .on("click", act("help"))
-      .class(
-        "hidden size-8 items-center justify-center rounded-lg border border-border/60 bg-muted/30 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:inline-flex",
-      )
-      .children("?"),
-    h.button
-      .attr("type", "button")
-      .attr("aria-label", "Appearance settings")
-      .on("click", act("settings"))
-      .class(
-        buttonClass(
-          "ghost",
-          "icon-sm",
-          "hidden border border-transparent text-foreground/90 hover:border-border/70 md:inline-flex",
-        ),
-      )
-      .children(icon(h, Settings2)),
-    themeToggle(model, h),
-  );
+    .attr("aria-haspopup", "dialog")
+    .attr("aria-expanded", `${model.dialog === "settings"}`)
+    .attr("aria-label", "Settings")
+    .attr("title", "Settings: theme, text size, keyboard shortcuts")
+    .on("click", act("settings"))
+    .class(buttonClass("ghost", "icon-sm", "text-muted-foreground hover:text-foreground"))
+    .children(icon(h, Settings2)),
+];
 
 const topbar = (model: Model, h: Builder) =>
   h.header

@@ -1,5 +1,5 @@
 // Display formatting for events: date ranges, time ranges, weekends.
-import { getEventBounds, parseEventBoundary } from "./date";
+import { getEventBounds, parseEventBoundary, startOfDay } from "./date";
 import type { CalendarEvent } from "./types";
 
 // Constructing an Intl.DateTimeFormat does locale negotiation + pattern
@@ -37,8 +37,19 @@ export function formatDateRange(event: CalendarEvent) {
   return `${DATE_RANGE_FORMAT.format(start)} – ${DATE_RANGE_FORMAT.format(displayEnd)}`;
 }
 
+/** All-day events, and timed ones that run from local midnight to local midnight. */
+export function coversWholeDays(event: CalendarEvent) {
+  if (event.allDay) return true;
+  const bounds = getEventBounds(event);
+  // Compared with the day's start, not 00:00: a DST change can skip midnight.
+  return (
+    bounds !== null &&
+    [bounds.start, bounds.end].every((date) => date.getTime() === startOfDay(date).getTime())
+  );
+}
+
 export function formatTimeRange(event: CalendarEvent) {
-  if (event.allDay) {
+  if (coversWholeDays(event)) {
     return "All day";
   }
 
