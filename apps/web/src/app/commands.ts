@@ -319,11 +319,20 @@ export const RevealDate = Command.make(
       const area = root.getBoundingClientRect();
       const box = cell.getBoundingClientRect();
       const columnBox = column.getBoundingClientRect();
-      const left =
-        columnBox.left -
-        area.left +
-        root.scrollLeft -
-        Math.max(0, (root.clientWidth - columnBox.width) / 2);
+      // A row only scrolls sideways when the day itself is out of view, clear of
+      // the month names stuck to the left. A column is centered.
+      const label = root.querySelector<HTMLElement>("[data-month-header]");
+      const inset = area.left + (label?.offsetWidth ?? 0);
+      const left = root.matches("[data-layout='rows']")
+        ? box.left < inset
+          ? root.scrollLeft + box.left - inset
+          : box.right > area.left + root.clientWidth
+            ? root.scrollLeft + box.right - area.left - root.clientWidth
+            : root.scrollLeft
+        : columnBox.left -
+          area.left +
+          root.scrollLeft -
+          Math.max(0, (root.clientWidth - columnBox.width) / 2);
       const top =
         box.top < header.getBoundingClientRect().bottom
           ? root.scrollTop + box.top - header.getBoundingClientRect().bottom
@@ -334,7 +343,7 @@ export const RevealDate = Command.make(
       const panel = page.getElementById("day-details");
       if (panel) {
         const nextBox = cell.getBoundingClientRect();
-        const width = Math.min(340, view.innerWidth - 16);
+        const width = Math.min(panel.offsetWidth || 340, view.innerWidth - 16);
         const panelLeft =
           nextBox.right + width + 6 <= view.innerWidth
             ? nextBox.right + 6

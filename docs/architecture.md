@@ -164,7 +164,7 @@ Moving an all-day event is optimistic: `update` in `app/app.ts` moves it
 at once, the `MoveEvent` Command PATCHes its dates through
 `YearViewEventApi.moveEvent` as a fiber, and a failed or interrupted write moves it back and shows an alert.
 Moves run independently, so a second drag never cancels the first one's write.
-Writable all-day chips are Effect UI drag sources and each month column a drop
+Writable all-day chips are Effect UI drag sources and each month a drop
 target; `M` in day
 details, or "Move to another day" in the details pane on touch, opens a dialog
 with a date field instead.
@@ -175,8 +175,18 @@ chips wrap matches in `<mark>`. `/` focuses the field, and the button at its
 end opens the commands; Escape clears it
 and returns focus to the grid.
 
-`chipPlacements` in `year-view/month-grid-layout.ts` places the chips of a
-month. An event fills the column from the day it starts, later starters lie on
+The grid has two layouts, chosen by `usesRows` in `app/model.ts`. From 1024px
+each month is a row (`app/row-view.ts`): 37 day columns, so weekends line up
+down the year, and twelve rows share the window's height through container
+units. `rowLayout` in `year-view/month-row-layout.ts` gives each day three
+lines. An event takes a line for its own days, and its title runs on over the
+free days after it. When every line is taken, a short event lies on top of a
+longer one. Events that still find no line are counted beside the date ("+2")
+and listed in the day details. The arrow keys follow the screen, so left
+and right move by a day and up and down by a month (`arrowForLayout`).
+
+Narrower screens and print keep one column per month. `chipPlacements` in
+`year-view/month-grid-layout.ts` places the chips of such a month. An event fills the column from the day it starts, later starters lie on
 top of it with an indent, and only events that start on the same day share the
 width. Titles sit on an event's first row, so no chip covers another's title.
 Timed events that run midnight to midnight read "All day" (`coversWholeDays` in
@@ -207,7 +217,7 @@ component libraries or TanStack routes.
 | `app/commands.ts` | Loads, writes, OAuth, history, storage, focus and scrolling |
 | `app/refs.ts` | Element refs the focus and scroll Commands reach |
 | `app/subscriptions.ts` | Keyboard, link, history, resize, scroll, media and print events |
-| `app/view.ts`, `grid-view.ts`, `timeline-view.ts`, `dialogs.ts` | Pure HTML rendering |
+| `app/view.ts`, `grid-view.ts`, `row-view.ts`, `timeline-view.ts`, `dialogs.ts` | Pure HTML rendering |
 | `app/services.ts` | Browser services and the in-memory demo adapter |
 
 The app owns navigation: a Subscription turns same-origin link clicks and
@@ -250,19 +260,19 @@ with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
 
-Month columns are virtualized from the scroll position: only the months on
+Months are virtualized from the scroll position: only the months on
 screen and the focused month are mounted, with spacers holding the rest. After
 December the grid keeps going. A load fetches the year and the next year's first
 months (`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three). When
 scrolling reaches the last loaded month, `ExtendYear` fetches the next
-`YEAR_VIEW_EXTEND_COLUMNS` (six) and appends them, so scrolling right never
+`YEAR_VIEW_EXTEND_COLUMNS` (six) and appends them, so scrolling on never
 runs out. The timeline track spans the same loaded months and asks for more
 within a screen of its end, including when a load finishes while it sits there. Extensions carry the load id, year and first
 column, so one from a superseded load is dropped; a failed one stays off until
 the next load, and a refresh reloads every month already scrolled through.
 Extensions stop at the end of 2100, the last year the calendar opens (the
 initial preview still shows early 2101 for 2100). The event count still covers the year alone.
-Clicking a later day or event, or arrowing right from December, moves to that
+Clicking a later day or event, or arrowing past December, moves to that
 year. The print subscription mounts all twelve months and the print
 stylesheet fits them on one landscape page. The grid and details use the same
 domain segments, including the rule for short events crossing midnight.

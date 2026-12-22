@@ -47,6 +47,6 @@ test("closing a dialog opened from the grid returns focus to the grid", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "New event" })).toBeHidden();
   await expect(yearGrid(page)).toBeFocused();
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
   await expect(yearGrid(page)).toHaveAttribute("aria-activedescendant", cellId(2, 11));
 });

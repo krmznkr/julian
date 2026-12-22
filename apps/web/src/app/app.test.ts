@@ -296,6 +296,8 @@ describe("application lifecycle", () => {
 });
 
 describe("keyboard and dialog behavior", () => {
+  // Below 1024px each month is a column, and the arrows follow.
+  const columns: Model = { ...seed, width: 900 };
   it.each([
     ["ArrowDown", "2026-03-11"],
     ["ArrowUp", "2026-03-09"],
@@ -305,15 +307,44 @@ describe("keyboard and dialog behavior", () => {
     ["End", "2026-03-31"],
     ["PageDown", "2026-03-17"],
     ["PageUp", "2026-03-03"],
-  ])("moves focus with %s", (value, date) => expect(key(seed, value).model.date).toBe(date));
+  ])("moves focus with %s where months are columns", (value, date) =>
+    expect(key(columns, value).model.date).toBe(date),
+  );
+  it.each([
+    ["ArrowRight", {}, "2026-03-11"],
+    ["ArrowLeft", {}, "2026-03-09"],
+    ["ArrowDown", {}, "2026-04-10"],
+    ["ArrowUp", {}, "2026-02-10"],
+    ["ArrowRight", { shift: true }, "2026-03-17"],
+    ["ArrowUp", { shift: true }, "2025-12-10"],
+    ["ArrowDown", { alt: true }, "2026-04-10"],
+    ["ArrowRight", { alt: true }, "2027-03-10"],
+  ] as const)("moves with %s %o where months are rows", (value, modifiers, date) =>
+    expect(key(seed, value, modifiers).model.date).toBe(date),
+  );
+  it("mounts the whole year as rows, and keeps rows already scrolled to", () => {
+    expect(key(seed, "ArrowDown").model).toMatchObject({ firstMonth: 0, lastMonth: 11 });
+    expect(key({ ...seed, lastMonth: 16 }, "ArrowDown").model.lastMonth).toBe(16);
+    expect(key({ ...seed, lastMonth: 16 }, "ArrowRight", { alt: true }).model.lastMonth).toBe(11);
+  });
+  it("brings the active day back when the window swaps rows and columns", () => {
+    const narrow = update(seed, Message.ChangedViewport({ width: 900 }));
+    expect(narrow.model).toMatchObject({ width: 900, firstMonth: 0, lastMonth: 5 });
+    expect(names(narrow)).toEqual(["RevealDate"]);
+    expect(names(update(seed, Message.ChangedViewport({ width: 1300 })))).toBeUndefined();
+    expect(names(update(seed, Message.ChangedPrint({ printing: true })))).toBeUndefined();
+    expect(
+      names(update({ ...seed, printing: true }, Message.ChangedPrint({ printing: false }))),
+    ).toEqual(["RevealDate"]);
+  });
   it("steps from December into the next year's January, which the grid previews", () => {
-    const december = { ...seed, date: "2026-12-31", firstMonth: 8, lastMonth: 14 };
+    const december = { ...columns, date: "2026-12-31", firstMonth: 8, lastMonth: 14 };
     const next = key(december, "ArrowRight");
     expect(next.model.date).toBe("2027-01-31");
     expect(next.model.year).toBe(2027);
     expect(next.model.loading).toBe(true);
-    expect(key({ ...seed, date: "2026-01-31" }, "ArrowLeft").model.date).toBe("2025-12-31");
-    expect(key({ ...seed, date: "2026-11-30" }, "ArrowRight", { shift: true }).model.date).toBe(
+    expect(key({ ...columns, date: "2026-01-31" }, "ArrowLeft").model.date).toBe("2025-12-31");
+    expect(key({ ...columns, date: "2026-11-30" }, "ArrowRight", { shift: true }).model.date).toBe(
       "2027-02-28",
     );
   });
@@ -332,7 +363,7 @@ describe("keyboard and dialog behavior", () => {
     expect(result.model.selectedKey).toBe(eventKey(preview));
   });
   it("supports modifier navigation and day/month typeahead", () => {
-    expect(key(seed, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
+    expect(key(columns, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
     expect(key(seed, "ArrowRight", { alt: true }).model.year).toBe(2027);
     const first = key(seed, "2").model;
     expect(key(first, "5").model.date).toBe("2026-03-25");

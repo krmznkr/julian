@@ -1,7 +1,7 @@
 # Julian
 
-Julian shows a Google Calendar year on one screen: twelve month columns, events
-laid out in lanes, Google Tasks on their due dates. It is keyboard-first, works
+Julian shows a Google Calendar year on one screen: twelve month rows (columns on
+phones and in print), events laid out in lanes, Google Tasks on their due dates. It is keyboard-first, works
 on phones, and prints the year on one landscape page.
 
 These are defaults, not laws. The maintainer's instructions in a task win.

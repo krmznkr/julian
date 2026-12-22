@@ -1,24 +1,15 @@
-import {
-  buildMonthSegments,
-  columnMonth,
-  isWeekend,
-  toDateInputValue,
-  type MonthSegments,
-} from "@julian/domain";
+import { buildMonthSegments, columnMonth, isWeekend, toDateInputValue } from "@julian/domain";
 import { cellDomId } from "@/year-view/year-grid-keyboard";
 import { chipPlacements } from "@/year-view/month-grid-layout";
 import { cn } from "@/lib/utils";
-import { Message, eventKey, visibleEvents, type Model } from "./model";
+import { Message, eventKey, usesRows, visibleEvents, type Model } from "./model";
 import { dateLabel, monthName, type Builder, type Content } from "./html";
 import { EVENT_DRAG_TYPE, eventChip } from "./event-chip";
 import { YearApplication } from "./refs";
+import { monthRow, weekdayHeader, type GridMonth } from "./row-view";
 
 const DAYS_IN_GRID = 31;
 const MONTH_HEADER_HEIGHT = "36px";
-
-// A month column: the year's twelve, then the following years' months as they load.
-// `column` is the position in the grid, so 12 is the following January.
-type GridMonth = MonthSegments & { readonly year: number; readonly column: number };
 
 // Segments for the mounted columns only: each year they touch is laid out once,
 // however many years have loaded.
@@ -186,6 +177,7 @@ export const gridView = (model: Model, h: Builder) => {
       (column) => (column >= first && column <= last) || column === activeMonth,
     ),
   );
+  const rows = usesRows(model);
   const todayMonth = Number(model.today.slice(5, 7)) - 1;
   const isCurrentMonth = (month: GridMonth) =>
     model.today.startsWith(`${month.year}-`) && month.month === todayMonth;
@@ -194,7 +186,11 @@ export const gridView = (model: Model, h: Builder) => {
     h.div
       .key(key)
       .class("shrink-0")
-      .style({ width: `calc(${count} * var(--month-col-width) + ${(count - 1) * 4}px)` })
+      .style(
+        rows
+          ? { height: `calc(${count} * var(--month-row-height))` }
+          : { width: `calc(${count} * var(--month-col-width) + ${(count - 1) * 4}px)` },
+      )
       .attr("aria-hidden", "true");
   // Mounted months, with spacers holding the width of the unmounted ones around them.
   const columns = (key: string, cell: (month: GridMonth) => Content) => [
@@ -217,12 +213,61 @@ export const gridView = (model: Model, h: Builder) => {
   const previewEdge = (month: GridMonth) =>
     isPreview(model, month) && month.month === 0 && "border-l-2 border-l-foreground/40";
 
+  const rowGrid = () =>
+    h.div
+      .key("rows")
+      .class("year-row-canvas px-4")
+      .children(weekdayHeader(h), ...columns("row", (month) => monthRow(model, month, h)));
+  const columnGrid = () =>
+    h.div
+      .key("columns")
+      .class("flex min-h-full min-w-max flex-1 flex-col px-[var(--grid-pad-x)] pb-4")
+      .children(
+        h.div
+          .attr("data-year-grid-header", "")
+          .class("sticky top-0 z-20 min-w-max bg-background/95 backdrop-blur")
+          .children(
+            headerRow("heading", MONTH_HEADER_HEIGHT, "", (month) =>
+              h.div
+                .key(`header-${month.column}`)
+                .attr("data-month-header", String(month.column))
+                .class(
+                  cn(
+                    "flex w-[var(--month-col-width)] shrink-0 items-baseline gap-1.5 px-2 pt-2.5 text-xs text-foreground/70 sm:px-2.5",
+                    previewEdge(month),
+                  ),
+                )
+                .children(
+                  h.span
+                    .class(
+                      cn(
+                        "truncate text-sm font-semibold tracking-tight text-foreground",
+                        isCurrentMonth(month) && "text-[var(--accent-brand-text)]",
+                      ),
+                    )
+                    .children(monthName(month.month)),
+                  isPreview(model, month) &&
+                    h.span
+                      .class("tabular-nums text-xs text-muted-foreground")
+                      .children(String(month.year)),
+                ),
+            ),
+          ),
+        h.div
+          .class("year-grid-top-pad flex min-h-0 min-w-max flex-1 overflow-visible")
+          .children(
+            h.div
+              .class("year-grid-height relative flex min-w-max gap-1")
+              .children(...columns("body", (month) => monthColumn(model, month, h))),
+          ),
+      );
+
   return h.section
     .attr("role", "region")
     .attr("aria-label", `Calendar for ${model.year}`)
     .class("h-full w-full")
     .children(
-      h.div.class("flex h-full min-h-0").children(
+      h.div.class(cn("flex h-full min-h-0", rows && "year-rows")).children(
         h.div
           .id("year-application")
           .ref(YearApplication)
@@ -238,6 +283,7 @@ export const gridView = (model: Model, h: Builder) => {
             cellDomId(model.year, activeMonth, Number(model.date.slice(8, 10))),
           )
           .attr("data-year-grid-root", "")
+          .attr("data-layout", rows ? "rows" : "columns")
           .attr("data-year", String(model.year))
           .class(
             "year-grid scroll-guard-x relative flex h-full w-full min-w-0 flex-col overflow-auto font-sans scrollbar-minimal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -248,47 +294,7 @@ export const gridView = (model: Model, h: Builder) => {
               .attr("aria-live", "polite")
               .attr("aria-atomic", "true")
               .children(`${weekdayName(model.date)}, ${dateLabel(model.date)}`),
-            h.div
-              .class("flex min-h-full min-w-max flex-1 flex-col px-[var(--grid-pad-x)] pb-4")
-              .children(
-                h.div
-                  .attr("data-year-grid-header", "")
-                  .class("sticky top-0 z-20 min-w-max bg-background/95 backdrop-blur")
-                  .children(
-                    headerRow("heading", MONTH_HEADER_HEIGHT, "", (month) =>
-                      h.div
-                        .key(`header-${month.column}`)
-                        .attr("data-month-header", String(month.column))
-                        .class(
-                          cn(
-                            "flex w-[var(--month-col-width)] shrink-0 items-baseline gap-1.5 px-2 pt-2.5 text-xs text-foreground/70 sm:px-2.5",
-                            previewEdge(month),
-                          ),
-                        )
-                        .children(
-                          h.span
-                            .class(
-                              cn(
-                                "truncate text-sm font-semibold tracking-tight text-foreground",
-                                isCurrentMonth(month) && "text-[var(--accent-brand-text)]",
-                              ),
-                            )
-                            .children(monthName(month.month)),
-                          isPreview(model, month) &&
-                            h.span
-                              .class("tabular-nums text-xs text-muted-foreground")
-                              .children(String(month.year)),
-                        ),
-                    ),
-                  ),
-                h.div
-                  .class("year-grid-top-pad flex min-h-0 min-w-max flex-1 overflow-visible")
-                  .children(
-                    h.div
-                      .class("year-grid-height relative flex min-w-max gap-1")
-                      .children(...columns("body", (month) => monthColumn(model, month, h))),
-                  ),
-              ),
+            rows ? rowGrid() : columnGrid(),
           ),
       ),
     );
