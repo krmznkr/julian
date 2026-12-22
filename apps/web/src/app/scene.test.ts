@@ -109,6 +109,7 @@ describe("view", () => {
       const next = buildDemoYear(2027, new Date(2026, 2, 10));
       (yield* scene({
         ...seed,
+        width: 900,
         date: "2026-12-10",
         firstMonth: 9,
         lastMonth: 14,
@@ -133,13 +134,59 @@ describe("view", () => {
   it.effect("dropping a chip on a month column moves its event to the day under the pointer", () =>
     Effect.gen(function* () {
       const event = seed.events.find((item) => item.title === "Deep work sprint")!;
-      (yield* scene(seed))
+      (yield* scene({ ...seed, width: 900 }))
         .expect(attr("data-event-key", eventKey(event)))
         .toHaveAttribute("draggable", "true")
         // 30px rows: 5px into the eleventh row of February.
         .drop(attr("data-month-column", "1"), {
           data: { [EVENT_DRAG_TYPE]: eventKey(event) },
           y: 10 * 30 + 5,
+        })
+        .expectExact(MoveEvent)
+        .check(({ pending }) => {
+          expect(pending[0]?.command.args).toMatchObject({ date: "2026-02-11" });
+        })
+        .resolve(MoveEvent, Message.SucceededMove({ id: 0 }));
+    }),
+  );
+
+  it.effect("wide screens lay the year out as rows, running on into the next year", () =>
+    Effect.gen(function* () {
+      const next = buildDemoYear(2027, new Date(2026, 2, 10));
+      (yield* scene({ ...seed, lastMonth: 13, events: [...seed.events, ...next.events] }))
+        .expect(attr("data-layout", "rows"))
+        .toExist()
+        .expect(attr("data-month-header", "0"))
+        .toHaveText("Jan")
+        .expect(attr("data-month-header", "12"))
+        .toHaveText("Jan2027")
+        .expect(attr("data-month-column", "14"))
+        .toBeAbsent()
+        // Three spans run over March 10, so its tasks lie on top of them.
+        .expect(text("Renew the passport"))
+        .toExist()
+        .expect(attr("data-hidden-events"))
+        .toBeAbsent();
+      const task = seed.events.find((item) => item.allDay && item.start === "2026-03-10");
+      const more = [1, 2, 3].map((index) => ({ ...task!, id: `extra-${index}` }));
+      (yield* scene({ ...seed, events: [...seed.events, ...more] }))
+        .expect(attr("data-hidden-events", "2"))
+        .toHaveText("+2");
+      (yield* scene({ ...seed, printing: true })).expect(attr("data-layout", "columns")).toExist();
+    }),
+  );
+
+  it.effect("dropping a chip on a month row moves its event to the day under the pointer", () =>
+    Effect.gen(function* () {
+      const event = seed.events.find((item) => item.title === "Deep work sprint")!;
+      (yield* scene(seed))
+        .expect(attr("data-event-key", eventKey(event)))
+        .toHaveAttribute("draggable", "true")
+        // February 2026 starts on a Sunday, six 10px columns in.
+        .drop(attr("data-month-column", "1"), {
+          data: { [EVENT_DRAG_TYPE]: eventKey(event) },
+          x: (6 + 10) * 10 + 5,
+          width: 370,
         })
         .expectExact(MoveEvent)
         .check(({ pending }) => {

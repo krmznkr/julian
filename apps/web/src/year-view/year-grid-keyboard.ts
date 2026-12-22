@@ -59,6 +59,21 @@ type ArrowMoveStep = {
   yearDelta: number;
 };
 
+const ACROSS: Readonly<Record<string, string>> = {
+  ArrowUp: "ArrowLeft",
+  ArrowDown: "ArrowRight",
+  ArrowLeft: "ArrowUp",
+  ArrowRight: "ArrowDown",
+};
+
+/**
+ * The arrow a key means when months are rows: days run sideways and months run
+ * down, so the two axes swap. Alt steps by month and year in both layouts.
+ */
+export function arrowForLayout(key: string, alt: boolean, rows: boolean) {
+  return rows && !alt ? (ACROSS[key] ?? key) : key;
+}
+
 export function resolveArrowMoveStep(
   event: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey">,
 ): ArrowMoveStep | null {
@@ -195,14 +210,14 @@ export function modKeyLabel(platform: string) {
 /**
  * Rows of the keyboard shortcuts dialog. Labels only: the handlers accept
  * both Ctrl and Meta on every platform, so `platform` just picks the names
- * people see on their keyboard.
+ * people see on their keyboard. `rows` says whether months are rows of days.
  */
-export function yearGridShortcuts(platform: string) {
+export function yearGridShortcuts(platform: string, rows = false) {
   const mac = isMacPlatform(platform);
   return [
     { keys: "↑ ↓ ← →", action: "Move active day (or event when day details are open)" },
-    { keys: "Shift ↑ ↓", action: "Move one week" },
-    { keys: "Shift ← →", action: "Move three months" },
+    { keys: rows ? "Shift ← →" : "Shift ↑ ↓", action: "Move one week" },
+    { keys: rows ? "Shift ↑ ↓" : "Shift ← →", action: "Move three months" },
     { keys: "Alt ↑ ↓", action: "Move one month" },
     { keys: "Alt ← →", action: "Move one year" },
     { keys: "Enter", action: "Open day details, or open selected event when details are open" },

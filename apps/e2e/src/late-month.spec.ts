@@ -64,8 +64,8 @@ function scrollTop(page: Page) {
 
 const pixel7 = devices["Pixel 7"];
 
-for (const [name, device] of [
-  ["desktop 1440x900", { viewport: { width: 1440, height: 900 } }],
+for (const [name, device, next, previous] of [
+  ["desktop 1440x900", { viewport: { width: 1440, height: 900 } }, "ArrowRight", "ArrowLeft"],
   [
     "Pixel 7",
     {
@@ -75,6 +75,8 @@ for (const [name, device] of [
       hasTouch: pixel7.hasTouch,
       userAgent: pixel7.userAgent,
     },
+    "ArrowDown",
+    "ArrowUp",
   ],
 ] as const) {
   test.describe(name, () => {
@@ -100,12 +102,12 @@ for (const [name, device] of [
       const grid = yearGrid(page);
 
       for (let day = 25; day <= 31; day++) {
-        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press(next);
         await expect(grid).toHaveAttribute("aria-activedescendant", cellId(OCTOBER, day));
         await expectDayFullyVisible(page, day);
       }
       for (let day = 30; day >= 1; day--) {
-        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press(previous);
         await expect(grid).toHaveAttribute("aria-activedescendant", cellId(OCTOBER, day));
         await expectDayFullyVisible(page, day);
       }

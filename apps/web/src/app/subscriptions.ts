@@ -91,6 +91,17 @@ export const gridScroll = (event: Event): Option.Option<Message> => {
   const root = event.target;
   if (!(root instanceof HTMLElement) || !root.matches("[data-year-grid-root]"))
     return Option.none();
+  // Rows scroll down through the months, and their height follows the window's.
+  const row = root.matches("[data-layout='rows']")
+    ? root.querySelector<HTMLElement>("[data-month-column]")
+    : null;
+  if (row)
+    return Option.some(
+      Message.ScrolledGrid({
+        first: Math.max(0, Math.floor(root.scrollTop / row.offsetHeight) - 1),
+        last: Math.floor((root.scrollTop + root.clientHeight) / row.offsetHeight) + 1,
+      }),
+    );
   const width =
     Number.parseFloat(getComputedStyle(root).getPropertyValue("--month-col-width")) || 220;
   const first = Math.max(0, Math.floor(root.scrollLeft / (width + 4)) - 1);

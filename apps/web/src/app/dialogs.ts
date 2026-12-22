@@ -21,6 +21,7 @@ import {
   eventKey,
   eventsForDate,
   selectedEvent,
+  usesRows,
   type Event,
   type Model,
 } from "./model";
@@ -420,7 +421,7 @@ const helpBody = (model: Model, h: Builder) => [
   h.dl
     .class("grid max-h-[min(60vh,28rem)] gap-x-6 gap-y-2 overflow-y-auto sm:grid-cols-2")
     .children(
-      yearGridShortcuts(model.platform).map((shortcut) =>
+      yearGridShortcuts(model.platform, usesRows(model)).map((shortcut) =>
         h.div
           .class("flex items-start justify-between gap-3 text-sm")
           .children(

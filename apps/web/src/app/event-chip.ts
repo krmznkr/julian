@@ -3,10 +3,12 @@ import {
   eventCalendarSpanDays,
   formatDateRange,
   formatTimeRange,
+  type EventSegment,
 } from "@julian/domain";
 import { FileText } from "lucide";
 import { cn } from "@/lib/utils";
 import type { ChipPlacement } from "@/year-view/month-grid-layout";
+import type { RowPlacement } from "@/year-view/month-row-layout";
 import { icon } from "./icons";
 import { Message, canModify, type Event, type Model } from "./model";
 import type { Builder } from "./html";
@@ -40,7 +42,8 @@ const highlightedText = (text: string, model: Model, h: Builder) =>
       : part.text,
   );
 
-const compactTitle = (title: string) => title.replace(/^\[[^\]]+\]\s*/, "").trim() || title.trim();
+export const compactTitle = (title: string) =>
+  title.replace(/^\[[^\]]+\]\s*/, "").trim() || title.trim();
 
 /** The drag type a chip carries its event key under, which the month columns accept. */
 export const EVENT_DRAG_TYPE = "application/x-julian-event";
@@ -51,23 +54,32 @@ const chipMeta = (event: Event) => {
   return !coversWholeDays(event) ? formatTimeRange(event) : days > 1 ? `${days} days` : null;
 };
 
-export const eventChip = (model: Model, placement: ChipPlacement, event: Event, h: Builder) => {
-  const { segment, depth, index, count, freeRows } = placement;
-  const indent = Math.min(depth, MAX_INDENTS) * INDENT;
-  const meta = freeRows > 1 ? chipMeta(event) : null;
-  const overlapped = count - index;
-  const color =
-    segment.calendarColor ??
-    model.calendars.find((calendar) => calendar.id === event.calendarId)?.backgroundColor ??
-    "#6b7280";
-  const title = `${segment.isFirstSegment === false ? "↑ " : ""}${segment.title}${segment.isLastSegment === false ? " ↓" : ""}`;
-  const chip = h.button
+const chipColor = (model: Model, segment: EventSegment) =>
+  segment.calendarColor ??
+  model.calendars.find((calendar) => calendar.id === segment.calendarId)?.backgroundColor ??
+  "#6b7280";
+
+/** The button every chip is: its key, tooltip and click, whatever the layout. */
+const chipButton = (segment: EventSegment, event: Event, h: Builder) =>
+  h.button
     .key(segment.id)
     .attr("type", "button")
     .attr("tabindex", "-1")
     .attr("title", `${event.title} · ${formatDateRange(event)} · ${formatTimeRange(event)}`)
     .attr("data-event-chip", "true")
     .attr("data-event-key", segment.id)
+    .on("click", Message.ClickedEvent({ key: segment.id }));
+
+// Writable all-day events can be dragged onto another day of the grid.
+const isDraggable = (model: Model, event: Event) => event.allDay && canModify(model, event);
+
+export const eventChip = (model: Model, placement: ChipPlacement, event: Event, h: Builder) => {
+  const { segment, depth, index, count, freeRows } = placement;
+  const indent = Math.min(depth, MAX_INDENTS) * INDENT;
+  const meta = freeRows > 1 ? chipMeta(event) : null;
+  const overlapped = count - index;
+  const title = `${segment.isFirstSegment === false ? "↑ " : ""}${segment.title}${segment.isLastSegment === false ? " ↓" : ""}`;
+  const chip = chipButton(segment, event, h)
     .class(
       cn(
         "calendar-event",
@@ -80,12 +92,11 @@ export const eventChip = (model: Model, placement: ChipPlacement, event: Event, 
       ),
     )
     .style({
-      "--event-accent-color": color,
+      "--event-accent-color": chipColor(model, segment),
       gridRow: `${segment.startDay} / ${segment.endDay + 1}`,
       gridColumn: "1 / 2",
       marginLeft: `calc(${indent}px + (100% - ${indent}px) * ${index / count})`,
     })
-    .on("click", Message.ClickedEvent({ key: segment.id }))
     .children(
       h.span
         .class(
@@ -109,8 +120,61 @@ export const eventChip = (model: Model, placement: ChipPlacement, event: Event, 
           .attr("title", "Has description")
           .children(icon(h, FileText, "h-3 w-3 text-muted-foreground")),
     );
-  // Writable all-day events can be dragged onto another day of the grid.
-  return event.allDay && canModify(model, event)
+  return isDraggable(model, event)
+    ? chip.draggable({ [EVENT_DRAG_TYPE]: segment.id }, { effectAllowed: "move" })
+    : chip;
+};
+
+/**
+ * An event in a month row: a tinted bar over its own days, with the title
+ * running on over the free days after it.
+ */
+export const rowEventChip = (
+  model: Model,
+  placement: RowPlacement,
+  offset: number,
+  event: Event,
+  h: Builder,
+) => {
+  const { segment, line, reach, titleReach } = placement;
+  const continued = segment.isFirstSegment === false;
+  const continues = segment.isLastSegment === false;
+  const days = segment.endDay - segment.startDay + 1;
+  const span = reach - segment.startDay + 1;
+  const chip = chipButton(segment, event, h)
+    .class(
+      "calendar-event group pointer-events-auto relative mx-px flex min-w-0 cursor-pointer touch-none items-center overflow-hidden rounded-[3px] text-left focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+    )
+    .style({
+      "--event-accent-color": chipColor(model, segment),
+      gridRow: `${line + 2} / ${line + 3}`,
+      gridColumn: `${offset + segment.startDay} / ${offset + reach + 1}`,
+    })
+    .children(
+      h.span
+        .attr("aria-hidden", "true")
+        .class(
+          cn(
+            "absolute inset-y-px left-0 rounded-[3px] border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_20%,var(--background))] group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_32%,var(--background))] dark:bg-[color-mix(in_srgb,var(--event-accent-color)_30%,var(--background))] dark:group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_42%,var(--background))]",
+            continued && "rounded-l-none border-l-0",
+            continues && "rounded-r-none",
+          ),
+        )
+        .style({ width: `${(days / span) * 100}%` }),
+      h.span
+        .class(
+          "year-row-title relative min-w-0 truncate pr-1 pl-[7px] font-medium text-foreground group-hover:underline",
+        )
+        .style({ maxWidth: `${((titleReach - segment.startDay + 1) / span) * 100}%` })
+        .children(
+          highlightedText(
+            `${continued ? "← " : ""}${compactTitle(segment.title)}${continues ? " →" : ""}`,
+            model,
+            h,
+          ),
+        ),
+    );
+  return isDraggable(model, event)
     ? chip.draggable({ [EVENT_DRAG_TYPE]: segment.id }, { effectAllowed: "move" })
     : chip;
 };

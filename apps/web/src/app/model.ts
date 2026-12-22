@@ -247,6 +247,9 @@ export const canModify = (model: Model, event: Event) =>
   isWritableCalendar(model.calendars.find((calendar) => calendar.id === event.calendarId));
 export const isPending = (model: Model, event: Event) =>
   model.pending.some((move) => eventKey(move.before) === eventKey(event));
+/** Wide screens lay months out as rows of days. Phones and print keep a column per month. */
+export const usesRows = (model: Pick<Model, "width" | "printing">) =>
+  model.width >= 1024 && !model.printing;
 export const visibleEvents = (model: Model) =>
   model.events.filter(
     (event) =>

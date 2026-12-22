@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Your whole year on one screen.** Julian lays out Google Calendar events and
-Google Tasks as a twelve-column year, so trips, sprints, and holidays read at a
+Google Tasks as twelve months, one per row, so trips, sprints, and holidays read at a
 glance. It is fully keyboard-driven, works on phones, and prints the year on a
 single landscape page.
 
@@ -16,14 +16,14 @@ The signed-in calendar and demo share one Model, update function and view.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/year-dark.png">
-  <img alt="Julian's year view: one column per month, events as colored blocks" src="docs/assets/year-light.png">
+  <img alt="Julian's year view: one row per month, weekends lined up, events as colored bars" src="docs/assets/year-light.png">
 </picture>
 
 ## Features
 
-- **Year grid:** all-day and multi-day events, one column per month, with
-  Google Tasks on their due dates. Overlapping events nest, so every title
-  keeps its own row.
+- **Year grid:** all-day and multi-day events, with Google Tasks on their due
+  dates. Wide screens show one row per month with weekends lined up. Phones
+  and print show one column per month.
 - **Timeline:** press `V` (or use the layout switch) for one row per calendar
   and the days running left to right, like a Gantt chart. Zoom between a week,
   a month, a quarter and the whole year; `[` and `]` step through it. It

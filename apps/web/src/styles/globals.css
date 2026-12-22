@@ -229,6 +229,68 @@
   padding-top: 4px;
 }
 
+/* Months as rows. The year's twelve share the height left under the weekday
+   header, down to a height that still fits the date and three event lines. */
+.year-rows {
+  container-type: size;
+}
+
+.year-row-canvas {
+  --row-header-height: 1.25rem;
+  --row-label-width: 2.75rem;
+  --row-date-height: 1.25rem;
+  --month-row-height: max(3.75rem, calc((100cqh - var(--row-header-height)) / 12));
+  --row-line-height: min(
+    calc((var(--month-row-height) - var(--row-date-height) - 3px) / 3),
+    1.375rem
+  );
+  /* 37 days at 26px or more, plus the month names. */
+  min-width: calc(37 * 26px + 4.75rem);
+}
+
+.year-row-header {
+  height: var(--row-header-height);
+}
+
+.year-row {
+  height: var(--month-row-height);
+}
+
+.year-row-label {
+  width: var(--row-label-width);
+  flex: none;
+}
+
+.year-row-cell {
+  container-type: inline-size;
+}
+
+/* The narrowest days have room for the date and a "+", not for the count. */
+@container (max-width: 35px) {
+  .year-row-more-count {
+    display: none;
+  }
+}
+
+.year-row-date {
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-row-more {
+  font-size: 0.5625rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.year-row-title {
+  font-size: 0.6875rem;
+  line-height: 0.8125rem;
+}
+
 /* Year grid typography — rem-based so user font-size settings apply */
 .year-grid {
   font-family: var(--font-sans);

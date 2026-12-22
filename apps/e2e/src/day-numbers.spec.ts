@@ -135,7 +135,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expectReadableDayNumbers(page, ["weekday", "weekend"]);
 
     // Keyboard focus on a weekend: Mar 14, 2026 is a Saturday.
-    for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowDown");
+    for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
     await expectReadableDayNumbers(page, ["weekday", "weekend", "focused"]);
 
     // Hide every calendar so no chip covers today's number, then move focus
@@ -150,7 +150,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     // Same setup as on screen: no chips over today, focus moved off today.
-    for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowDown");
+    for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
     await hideCalendars(page);
     await yearGrid(page).focus();
 

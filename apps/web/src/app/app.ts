@@ -17,6 +17,7 @@ import {
   clampCell,
   daysInMonth,
   digitFromKeyboardCode,
+  arrowForLayout,
   resolveArrowMoveStep,
   resolveDayTypeaheadInput,
 } from "@/year-view/year-grid-keyboard";
@@ -63,6 +64,7 @@ import {
   isPending,
   selectedEvent,
   timelineEnd,
+  usesRows,
   visibleEvents,
   type Dialog,
   type Model,
@@ -91,6 +93,23 @@ const cellFor = (date: string) => ({
   month: Number(date.slice(5, 7)) - 1,
   day: Number(date.slice(8, 10)),
 });
+// The months to mount around `month` until the next scroll reports the real ones.
+// Rows show the whole year at once, and moving within it may not scroll at all,
+// so rows already scrolled to stay mounted.
+const monthWindow = (model: Model, month: number, sameYear: boolean) => {
+  const around = model.width < 768 ? 1 : 3;
+  return usesRows(model)
+    ? { firstMonth: 0, lastMonth: Math.max(11, sameYear ? model.lastMonth : 0) }
+    : { firstMonth: Math.max(0, month - around), lastMonth: month + around };
+};
+// Swapping between rows and columns moves every day, so bring the active one back.
+const relayout = (model: Model, next: Model): Result =>
+  usesRows(model) === usesRows(next) || next.printing
+    ? { model: next }
+    : {
+        model: { ...next, ...monthWindow(next, cellFor(next.date).month, false) },
+        commands: next.mode === "grid" ? [RevealDate.make({ date: next.date, focus: false })] : [],
+      };
 // LoadYear runs in switch mode, so a load still in flight is interrupted and
 // stops calling Google for a year nobody is looking at. Its result would be
 // dropped anyway by the id check in SucceededLoad and FailedLoad.
@@ -188,8 +207,7 @@ const navigateTo = (
     yearInput: String(year),
     digits: "",
     selectedKey: details ? model.selectedKey : null,
-    firstMonth: Math.max(0, cell.month - (model.width < 768 ? 1 : 3)),
-    lastMonth: cell.month + (model.width < 768 ? 1 : 3),
+    ...monthWindow(model, cell.month, !changedYear),
     ...(changedYear ? { ...freshYear, selectedKey: null } : {}),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(date), year),
   };
@@ -219,8 +237,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
     ...route,
     href: route.page === "callback" ? "/auth/callback" : href,
     yearInput: String(route.year),
-    firstMonth: Math.max(0, cellFor(route.date).month - (model.width < 768 ? 1 : 3)),
-    lastMonth: cellFor(route.date).month + (model.width < 768 ? 1 : 3),
+    ...monthWindow(model, cellFor(route.date).month, !changed),
     timelineStart: windowStartIndex(model.zoom, parseDateInput(route.date), route.year),
     ...(changed ? { ...freshYear, selectedKey: null, dialog: "none", query: "" } : {}),
   };
@@ -533,7 +550,11 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
     return next ? { model: { ...model, selectedKey: eventKey(next) } } : { model };
   }
   const cell = cellFor(model.date);
-  const step = resolveArrowMoveStep({ key, shiftKey: shift, altKey: alt });
+  const step = resolveArrowMoveStep({
+    key: arrowForLayout(key, alt, usesRows(model)),
+    shiftKey: shift,
+    altKey: alt,
+  });
   if (step) {
     // Month steps run on past December into the next year, as the grid does.
     const month = new Date(model.year + step.yearDelta, cell.month + step.horizontalMonths, 1);
@@ -891,7 +912,7 @@ export const update = (model: Model, message: Message): Result =>
     ChangedViewport: ({ width }) =>
       width >= 768 && model.dialog === "calendars"
         ? overlay({ ...model, width }, "none")
-        : { model: { ...model, width } },
+        : relayout(model, { ...model, width }),
     ScrolledTimeline: ({ nearEnd }) => {
       const next =
         nearEnd === model.timelineNearEnd ? model : { ...model, timelineNearEnd: nearEnd };
@@ -904,7 +925,7 @@ export const update = (model: Model, message: Message): Result =>
           : { ...model, firstMonth: first, lastMonth: last },
         last,
       ),
-    ChangedPrint: ({ printing }) => ({ model: { ...model, printing } }),
+    ChangedPrint: ({ printing }) => relayout(model, { ...model, printing }),
     ChangedSystemTheme: () =>
       model.theme === "system"
         ? { model, commands: [Preference.make({ key: "theme", value: "system" })] }

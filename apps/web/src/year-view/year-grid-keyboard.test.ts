@@ -202,6 +202,13 @@ describe("platform shortcut labels", () => {
     expect(actions("Win32")).toEqual(actions("MacIntel"));
   });
 
+  it("names the arrows for the layout on screen", () => {
+    const week = (rows: boolean) =>
+      yearGridShortcuts("Win32", rows).find((entry) => entry.action === "Move one week")?.keys;
+    expect(week(false)).toBe("Shift ↑ ↓");
+    expect(week(true)).toBe("Shift ← →");
+  });
+
   it("reads navigator.platform", () => {
     vi.stubGlobal("navigator", { platform: "MacIntel" });
     expect(currentPlatform()).toBe("MacIntel");

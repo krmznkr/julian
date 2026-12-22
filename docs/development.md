@@ -108,6 +108,7 @@ bun run test:lighthouse
   event, the theme toggle in Settings, shortcut-help labels for Linux, Windows and macOS (Ctrl or ⌘),
   day-number contrast in both themes, a Pixel 7 viewport with touch input, the
   narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, Ctrl/⌘K, resizing),
+  the month rows on wide screens (twelve months on one screen, weekends lined up, the switch to columns),
   the current month opening fully in view on phones, the demo banner and tour row staying compact on
   phones (month headers within the top 200px on a Pixel 7, nothing clipped at 320px), and a late-month today staying fully in view
   on load, under the arrow keys and beside the tour's day details on desktop and Pixel 7. The clock is pinned so the

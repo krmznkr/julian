@@ -1,25 +1,51 @@
 import { cellId, expect, test, yearGrid } from "./fixtures";
 
-test("arrow keys move the active day and month", async ({ demo: page }) => {
+test("arrow keys follow the rows: days sideways, months down", async ({ demo: page }) => {
   const grid = yearGrid(page);
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 10));
 
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 11));
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 9));
 
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(3, 9));
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 9));
 
   await page.keyboard.press("End");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 28));
   await page.keyboard.press("Home");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 1));
+});
+
+test.describe("below 1024px", () => {
+  test.use({ viewport: { width: 900, height: 720 } });
+
+  test("arrow keys follow the columns: days down, months sideways", async ({ demo: page }) => {
+    const grid = yearGrid(page);
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 10));
+
+    await page.keyboard.press("ArrowDown");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 11));
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 9));
+
+    await page.keyboard.press("ArrowRight");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(3, 9));
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 9));
+
+    await page.keyboard.press("End");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 28));
+    await page.keyboard.press("Home");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(1, 1));
+  });
 });
 
 test("typing digits jumps to a day, Shift+digits to a month", async ({ demo: page }) => {

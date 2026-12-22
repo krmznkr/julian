@@ -131,6 +131,19 @@ describe("gridScroll", () => {
     expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 21 });
   });
 
+  it("reports the visible months from the scroll down when months are rows", () => {
+    const root = mount(
+      `<div data-year-grid-root data-layout="rows"><div data-month-column="0"></div></div>`,
+    ).firstElementChild as HTMLElement;
+    Object.defineProperty(root.firstElementChild!, "offsetHeight", { value: 60 });
+    Object.defineProperty(root, "clientHeight", { value: 700 });
+    Object.defineProperty(root, "scrollTop", { value: 200 });
+    expect(Option.getOrUndefined(fire(root, new Event("scroll"), gridScroll))).toMatchObject({
+      first: 2,
+      last: 16,
+    });
+  });
+
   it("ignores scrolling anywhere but the year grid", () => {
     const root = mount(`<div id="other"></div>`);
     expect(fire(root.querySelector("#other")!, new Event("scroll"), gridScroll)).toEqual(
