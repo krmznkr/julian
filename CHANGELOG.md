@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/krmznkr/julian/compare/v0.10.0...v0.11.0) (2026-12-22)
+
+
+### Features
+
+* **web:** make event titles readable and simplify the top bar ([#154](https://github.com/krmznkr/julian/issues/154)) ([0fef7b9](https://github.com/krmznkr/julian/commit/0fef7b9f32ab5467a7c595e5aae3b0e054efdbec))
+* **web:** show the whole year at once with months as rows ([#156](https://github.com/krmznkr/julian/issues/156)) ([ef89a93](https://github.com/krmznkr/julian/commit/ef89a93f369a2fba18b6933a347735711cecd5f9))
+
 ## [0.10.0](https://github.com/krmznkr/julian/compare/v0.9.0...v0.10.0) (2026-12-07)
 
 
