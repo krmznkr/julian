@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/krmznkr/julian/compare/v0.11.0...v0.12.0) (2026-12-22)
+
+
+### Features
+
+* **web:** remove the timeline view ([#158](https://github.com/krmznkr/julian/issues/158)) ([b50c4cc](https://github.com/krmznkr/julian/commit/b50c4cc90b22aca98751c4c17603d108f30fa9a5))
+
 ## [0.11.0](https://github.com/krmznkr/julian/compare/v0.10.0...v0.11.0) (2026-12-22)
 
 
