@@ -217,14 +217,14 @@ component libraries or TanStack routes.
 | `app/commands.ts` | Loads, writes, OAuth, history, storage, focus and scrolling |
 | `app/refs.ts` | Element refs the focus and scroll Commands reach |
 | `app/subscriptions.ts` | Keyboard, link, history, resize, scroll, media and print events |
-| `app/view.ts`, `grid-view.ts`, `row-view.ts`, `timeline-view.ts`, `dialogs.ts` | Pure HTML rendering |
+| `app/view.ts`, `grid-view.ts`, `row-view.ts`, `dialogs.ts` | Pure HTML rendering |
 | `app/services.ts` | Browser services and the in-memory demo adapter |
 
 The app owns navigation: a Subscription turns same-origin link clicks and
 `popstate` into Messages, and the `Navigate` Command writes history and reports
 the new URL back as `ChangedUrl`. The existing year and month validators preserve `/demo`,
 `/demo/{year}`, `/{year}`, month shortcuts and legacy `/year/{year}` links.
-Focus, open day details and the timeline layout round-trip through search
+Focus and open day details round-trip through search
 parameters. Back and forward update the same Model. Marketing links perform
 a full navigation to their prerendered HTML pages.
 
@@ -253,8 +253,7 @@ displayed year cannot replace the current year's data.
 ### Keyboard, dialogs and display
 
 The year grid remains a focusable application with an active-descendant date.
-Keyboard navigation, typeahead, search, commands and timeline controls dispatch
-Messages. Text inputs retain their own keys, and checkbox controls keep global
+Keyboard navigation, typeahead, search and commands dispatch Messages. Text inputs retain their own keys, and checkbox controls keep global
 shortcuts available. The modal calendars drawer is the same `<dialog>`, shown
 with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details
@@ -266,9 +265,7 @@ December the grid keeps going. A load fetches the year and the next year's first
 months (`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three). When
 scrolling reaches the last loaded month, `ExtendYear` fetches the next
 `YEAR_VIEW_EXTEND_COLUMNS` (six) and appends them, so scrolling on never
-runs out. The timeline track spans the same loaded months and asks for more
-within a screen of its end, including when a load finishes while it sits there. Extensions carry the load id, year and first
-column, so one from a superseded load is dropped; a failed one stays off until
+runs out. Extensions carry the load id, year and first column, so one from a superseded load is dropped; a failed one stays off until
 the next load, and a refresh reloads every month already scrolled through.
 Extensions stop at the end of 2100, the last year the calendar opens (the
 initial preview still shows early 2101 for 2100). The event count still covers the year alone.
@@ -276,7 +273,7 @@ Clicking a later day or event, or arrowing past December, moves to that
 year. The print subscription mounts all twelve months and the print
 stylesheet fits them on one landscape page. The grid and details use the same
 domain segments, including the rule for short events crossing midnight.
-Timeline packing and date arithmetic continue to use `packages/domain`.
+Date arithmetic lives in `packages/domain`.
 
 ### Demo
 

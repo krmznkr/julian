@@ -24,12 +24,6 @@ The signed-in calendar and demo share one Model, update function and view.
 - **Year grid:** all-day and multi-day events, with Google Tasks on their due
   dates. Wide screens show one row per month with weekends lined up. Phones
   and print show one column per month.
-- **Timeline:** press `V` (or use the layout switch) for one row per calendar
-  and the days running left to right, like a Gantt chart. Zoom between a week,
-  a month, a quarter and the whole year; `[` and `]` step through it. It
-  draws spans only: all-day and multi-day events; meetings within a day stay
-  in the year grid.
-  `?view=timeline` links straight to it.
 - **Keyboard first:** arrows, Home/End, type a day or month number, `/` to
   search, `?` for every shortcut.
 - **Edit in place:** create, rename, delete, and drag an event to another day,

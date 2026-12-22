@@ -1,9 +1,7 @@
 import {
   CalendarDays,
-  ChartNoAxesGantt,
   ChevronLeft,
   ChevronRight,
-  LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -19,7 +17,6 @@ import { gridView } from "./grid-view";
 import { icon } from "./icons";
 import { EventSearch, MainContent } from "./refs";
 import { calendars } from "./sidebar-view";
-import { timelineView } from "./timeline-view";
 import { buttonClass, inputClass } from "./ui";
 
 const todayLabel = new Intl.DateTimeFormat("en", {
@@ -31,7 +28,7 @@ const todayLabel = new Intl.DateTimeFormat("en", {
 const TOUR_CAPTIONS = [
   "Open today and browse its events.",
   "Press N to add dinner to the sample calendar.",
-  "Open commands to jump to a month or change the view.",
+  "Open commands to jump to today or change settings.",
 ];
 
 const failureLabel = (model: Model) =>
@@ -136,46 +133,6 @@ const yearNavigator = (model: Model, h: Builder) =>
       .children(icon(h, ChevronRight)),
   );
 
-const VIEW_MODES = [
-  { mode: "grid", label: "Year grid", glyph: LayoutGrid },
-  { mode: "timeline", label: "Timeline", glyph: ChartNoAxesGantt },
-] as const;
-
-const viewModeToggle = (model: Model, h: Builder) => {
-  const other = VIEW_MODES.find((item) => item.mode !== model.mode) ?? VIEW_MODES[1];
-  return [
-    h.button
-      .attr("type", "button")
-      .class(buttonClass("ghost", "icon-sm", "md:hidden"))
-      .attr("aria-label", `Switch to ${other.label.toLowerCase()}`)
-      .attr("aria-keyshortcuts", "V")
-      .on("click", Message.ChangedMode({ mode: other.mode }))
-      .children(icon(h, other.glyph)),
-    h.div
-      .attr("role", "group")
-      .attr("aria-label", "Layout")
-      .class("hidden items-center rounded-lg border border-border/60 bg-muted/30 p-0.5 md:flex")
-      .children(
-        VIEW_MODES.map(({ mode, label, glyph }) =>
-          h.button
-            .attr("type", "button")
-            .attr("aria-pressed", `${model.mode === mode}`)
-            .attr("aria-label", label)
-            .attr("aria-keyshortcuts", "V")
-            .attr("title", `${label} (V)`)
-            .on("click", Message.ChangedMode({ mode }))
-            .class(
-              cn(
-                "inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                model.mode === mode && "bg-background text-foreground shadow-sm",
-              ),
-            )
-            .children(icon(h, glyph), h.span.class("hidden xl:inline").children(label)),
-        ),
-      ),
-  ];
-};
-
 const topBarActions = (model: Model, h: Builder) => [
   h.div.class("hidden h-6 w-px bg-border/70 md:block"),
   h.button
@@ -186,18 +143,17 @@ const topBarActions = (model: Model, h: Builder) => [
     .on("click", act("today"))
     .children(icon(h, CalendarDays), h.span.class("hidden lg:inline").children("Today")),
   h.div.class("hidden md:block").children(syncFailure(model, h)),
-  model.mode === "grid" &&
-    h.select
-      .class("h-9 rounded-lg border border-border/60 bg-background px-2 text-xs md:hidden")
-      .attr("aria-label", "Jump to month")
-      .value("")
-      .on("change", ({ value }) => Message.SelectedMonth({ month: Number(value) }))
-      .children(
-        h.option.attr("value", "").disabled(true).children("Month"),
-        Array.from({ length: 12 }, (_, month) =>
-          h.option.attr("value", String(month)).children(monthName(month)),
-        ),
+  h.select
+    .class("h-9 rounded-lg border border-border/60 bg-background px-2 text-xs md:hidden")
+    .attr("aria-label", "Jump to month")
+    .value("")
+    .on("change", ({ value }) => Message.SelectedMonth({ month: Number(value) }))
+    .children(
+      h.option.attr("value", "").disabled(true).children("Month"),
+      Array.from({ length: 12 }, (_, month) =>
+        h.option.attr("value", String(month)).children(monthName(month)),
       ),
+    ),
   h.button
     .attr("type", "button")
     .class(buttonClass("ghost", "sm", "px-2 md:hidden"))
@@ -307,7 +263,7 @@ const topbar = (model: Model, h: Builder) =>
             .class(
               "order-last flex w-full min-w-0 items-center justify-center gap-2 md:order-none md:w-auto",
             )
-            .children(yearNavigator(model, h), viewModeToggle(model, h), topBarActions(model, h)),
+            .children(yearNavigator(model, h), topBarActions(model, h)),
           h.div
             .class("ml-auto flex items-center justify-end gap-2 md:ml-0")
             .children(search(model, h), topBarTrailing(model, h)),
@@ -485,9 +441,7 @@ const calendarScreen = (model: Model, h: Builder) =>
                           "flex h-full items-center justify-center text-sm text-muted-foreground",
                         )
                         .children("Loading calendar...")
-                    : model.mode === "grid" || model.printing
-                      ? gridView(model, h)
-                      : timelineView(model, h),
+                    : gridView(model, h),
                   h.p
                     .class("sr-only")
                     .attr("role", "status")

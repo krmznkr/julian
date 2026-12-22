@@ -48,3 +48,16 @@ export const calendarCheckboxClass = cn(
   "peer size-4 shrink-0 appearance-none rounded-[4px] border-[1.5px] border-[color-mix(in_srgb,var(--calendar-color)_50%,var(--foreground))] bg-transparent bg-center bg-no-repeat transition-colors outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation",
   "checked:border-[var(--calendar-color)] checked:bg-[var(--calendar-color)] checked:bg-[length:0.875rem] checked:bg-[image:var(--calendar-mark)]",
 );
+
+/** White or near-black, whichever reads better on `hex`. */
+export const readableTextOn = (hex: string) => {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) return "#ffffff";
+  const value = Number.parseInt(match[1] ?? "000000", 16);
+  const channel = (shift: number) => {
+    const c = ((value >> shift) & 0xff) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? "#ffffff" : "#111111";
+};

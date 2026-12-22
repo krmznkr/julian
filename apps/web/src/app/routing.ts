@@ -10,13 +10,12 @@ export const appHref = (url: URL) =>
     ? `${url.pathname}${url.hash}`
     : `${url.pathname}${url.search}${url.hash}`;
 
-export const calendarHref = (model: Pick<Model, "page" | "year" | "date" | "mode" | "details">) => {
+export const calendarHref = (model: Pick<Model, "page" | "year" | "date" | "details">) => {
   const query = new URLSearchParams({
     month: String(Number(model.date.slice(5, 7))),
     day: String(Number(model.date.slice(8, 10))),
   });
   query.set("details", String(model.details));
-  if (model.mode === "timeline") query.set("view", "timeline");
   return `${model.page === "demo" ? "/demo" : ""}/${model.year}?${query}`;
 };
 
@@ -29,13 +28,11 @@ export const resolveRoute = (href: string, today: string, connected: boolean) =>
   const rawYear = url.pathname === "/foldkit.html" ? undefined : parts[offset];
   const year = rawYear == null ? Number(today.slice(0, 4)) : parseYearParam(rawYear);
   const search = parseYearViewSearch(Object.fromEntries(url.searchParams));
-  const mode = search.view === "timeline" ? ("timeline" as const) : ("grid" as const);
   if (url.pathname === "/auth/callback")
     return {
       page: "callback" as const,
       year: Number(today.slice(0, 4)),
       date: today,
-      mode,
       details: false,
     };
   const month = parts[offset + 1] == null ? undefined : parseMonthParam(parts[offset + 1]!);
@@ -44,7 +41,6 @@ export const resolveRoute = (href: string, today: string, connected: boolean) =>
       page: "not-found" as const,
       year: Number(today.slice(0, 4)),
       date: today,
-      mode,
       details: false,
     };
   const current = parseDateInput(today);
@@ -67,7 +63,6 @@ export const resolveRoute = (href: string, today: string, connected: boolean) =>
     page: demo ? ("demo" as const) : connected ? ("calendar" as const) : ("signed-out" as const),
     year,
     date: toDateInputValue(new Date(year, cell.month, cell.day)),
-    mode,
     details: search.details === true,
   };
 };

@@ -234,27 +234,7 @@ describe("application lifecycle", () => {
     expect(refreshed.model.extending).toBe("idle");
     expect(firstArgs(refreshed)).toMatchObject({ year: 2026, columns: 21 });
   });
-  it("extends the timeline near its end and starts a new year from its own months", () => {
-    const timeline = { ...seed, mode: "timeline" as const };
-    const near = Message.ScrolledTimeline({ nearEnd: true });
-    expect(names(update(timeline, near))).toEqual(["julian/ExtendYear"]);
-    expect(names(update(timeline, Message.ScrolledTimeline({ nearEnd: false })))).toBeUndefined();
-    expect(names(update({ ...timeline, printing: true }, near))).toBeUndefined();
-    // Parked at the edge through a refresh (or Retry), the finished load extends it.
-    const refreshing = update({ ...timeline, loading: true }, near);
-    expect(names(refreshing)).toBeUndefined();
-    const reloading = action(refreshing.model, "refresh").model;
-    const reloaded = update(
-      reloading,
-      Message.SucceededLoad({
-        id: reloading.loadId,
-        year: 2026,
-        ...demo,
-        selectedCalendarIds: seed.selectedCalendarIds,
-        failures: [],
-      }),
-    );
-    expect(names(reloaded)).toEqual(["julian/ExtendYear"]);
+  it("starts a new year from its own months", () => {
     const moved = update({ ...seed, columns: 33 }, Message.ClickedDate({ date: "2028-02-01" }));
     expect(moved.model.year).toBe(2028);
     expect(moved.model.columns).toBe(15);
@@ -271,12 +251,11 @@ describe("application lifecycle", () => {
   it("follows copied URLs and browser back/forward", () => {
     const changed = update(
       seed,
-      Message.ChangedUrl({ href: "/demo/2027/02?day=28&details=true&view=timeline" }),
+      Message.ChangedUrl({ href: "/demo/2027/02?day=28&details=true" }),
     ).model;
     expect(changed).toMatchObject({
       year: 2027,
       date: "2027-02-28",
-      mode: "timeline",
       details: true,
       loading: true,
     });

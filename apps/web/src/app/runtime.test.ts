@@ -187,32 +187,12 @@ describe("the mounted application", () => {
     expect(localStorage.getItem("theme")).toBe("system");
   });
 
-  it("renders the timeline, zooms, steps windows and prepares every month for print", async () => {
-    await press("v");
-    expect(document.querySelector("[data-timeline-root]")).not.toBeNull();
-    const month = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('[aria-label="Zoom"] button'),
-    ).find((element) => element.textContent === "Month")!;
-    month.click();
-    await frames();
-    await click('[aria-label="Next month"]');
-    expect(document.querySelector('[data-testid="timeline-range"]')?.textContent).toBe(
-      "April 2026",
-    );
-    const bar = document.querySelector<HTMLButtonElement>("[data-timeline-key]")!;
-    bar.focus();
-    await frames();
-    await press("ArrowRight");
-    await press("-");
-    await press("+");
-    await press("[");
-    await press("]");
+  it("prepares every month for print", async () => {
     window.dispatchEvent(new Event("beforeprint"));
     await frames();
     expect(document.querySelectorAll("[data-month-column]")).toHaveLength(12);
     window.dispatchEvent(new Event("afterprint"));
     await frames();
-    await press("v");
     await press("r");
     expect(document.querySelector('[role="application"]')).not.toBeNull();
   });

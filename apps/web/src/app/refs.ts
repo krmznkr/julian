@@ -3,8 +3,6 @@ import { Html } from "effect/ui/html";
 
 // Elements the Commands reach after a render: focus targets and the scrollers.
 export const YearApplication = Html.ref("YearApplication", "div");
-export const TimelineScroller = Html.ref("TimelineScroller", "div");
-export const TimelineBar = Html.ref("TimelineBar", "button");
 export const MainContent = Html.ref("MainContent", "main");
 export const EventSearch = Html.ref("EventSearch", "input");
 export const EventTitle = Html.ref("EventTitle", "input");

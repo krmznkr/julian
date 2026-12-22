@@ -61,8 +61,8 @@ plain functions that return the next Model and its Commands, and
 `component.ts` turns each result into an Effect UI step. `commands.ts` defines
 the Commands: `Command.Service`s over the ports for I/O, `Command.make` for DOM
 work that reaches elements through the refs in `refs.ts`. `subscriptions.ts`
-lists the page-wide listeners. Rendering lives in `view.ts`, `grid-view.ts`,
-`timeline-view.ts` and `dialogs.ts`. The modal `<dialog>` opens and closes from
+lists the page-wide listeners. Rendering lives in `view.ts`, `grid-view.ts`
+and `dialogs.ts`. The modal `<dialog>` opens and closes from
 the Model with `.modal(...)`, so the browser host handles focus trapping and
 background isolation. Event chips drag with Effect UI's native `draggable` and
 `dropTarget`.
