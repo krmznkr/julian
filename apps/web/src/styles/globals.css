@@ -47,17 +47,11 @@
 }
 
 /* Registered so getComputedStyle returns the resolved width in px: the year
-   grid's scroll and virtualisation maths read these two in JavaScript. */
+   grid's virtualisation maths read it in JavaScript. */
 @property --month-col-width {
   syntax: "<length>";
   inherits: true;
   initial-value: 220px;
-}
-
-@property --day-gutter-width {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 44px;
 }
 
 :root {
@@ -98,7 +92,8 @@
   /* Brand orange for small text: --accent-brand is below 4.5:1 on white. */
   --accent-brand-text: #a34d0b;
   --month-col-width: clamp(196px, 34vw, 252px);
-  --day-gutter-width: 2.75rem;
+  /* The weekday and date at the left of every day; events start after it. */
+  --day-rail-width: 2.375rem;
   --grid-pad-x: 1rem;
 }
 
@@ -141,7 +136,6 @@
 @media (min-width: 640px) {
   :root {
     --month-col-width: clamp(220px, 27vw, 280px);
-    --day-gutter-width: 3.25rem;
     --grid-pad-x: 1.5rem;
   }
 }
@@ -214,12 +208,6 @@
   container-type: inline-size;
 }
 
-.event-bar-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
 @container (max-width: 64px) {
   .event-bar-title {
     display: block;
@@ -228,31 +216,9 @@
     text-overflow: ellipsis;
   }
 
-  .event-bar-meta,
-  .event-bar-time {
+  .event-bar-meta {
     display: none;
   }
-}
-
-.event-bar-dense {
-  z-index: 1;
-}
-
-.event-bar-dense:hover,
-.event-bar-dense:focus-visible {
-  z-index: 40;
-}
-
-.event-bar-dense .event-bar-title {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.event-bar-dense .event-bar-meta,
-.event-bar-dense .event-bar-time {
-  display: none;
 }
 
 .year-grid-height {
@@ -326,8 +292,8 @@
   }
 
   :root {
-    --month-col-width: 80px;
-    --day-gutter-width: 1.75rem;
+    --month-col-width: 84px;
+    --day-rail-width: 1.25rem;
     --grid-pad-x: 0;
     --background: #ffffff;
     --foreground: #111111;
@@ -380,6 +346,19 @@
     height: auto !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+
+  /* The columns are too narrow for the weekday; weekend shading stays. */
+  .year-grid-weekday {
+    display: none;
+  }
+
+  .year-grid-day-number {
+    left: 1px;
+  }
+
+  .event-bar {
+    padding-block: 0;
   }
 
   /* The whole year across the sheet (A4 landscape minus margins), whatever

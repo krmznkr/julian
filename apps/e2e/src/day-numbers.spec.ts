@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { expect, test, yearGrid } from "./fixtures";
 
 type Numeral = {
-  where: "cell" | "gutter";
   label: string;
   state: "today" | "focused" | "weekend" | "weekday";
   ratio: number;
@@ -57,7 +56,7 @@ function measureDayNumbers(page: Page): Promise<Numeral[]> {
       );
 
     const numerals = document.querySelectorAll<HTMLElement>(
-      "[data-day-cell-frame] > span:not(:empty), .year-grid-text-day > span:not(:empty)",
+      "[data-day-cell-frame] > span:not(:empty)",
     );
     const results = Array.from(numerals).flatMap((numeral): Numeral[] => {
       const rect = numeral.getBoundingClientRect();
@@ -83,9 +82,8 @@ function measureDayNumbers(page: Page): Promise<Numeral[]> {
       const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
 
       const frame = numeral.parentElement;
-      const gutter = frame?.classList.contains("year-grid-text-day") ?? false;
       const classes = `${frame?.className ?? ""} ${numeral.className}`;
-      const state = classes.includes("ring-2")
+      const state = frame?.hasAttribute("data-focused-day")
         ? "focused"
         : classes.includes("accent-brand")
           ? "today"
@@ -95,8 +93,7 @@ function measureDayNumbers(page: Page): Promise<Numeral[]> {
       const month = frame?.closest("[data-month-column]")?.getAttribute("data-month-column");
       return [
         {
-          where: gutter ? "gutter" : "cell",
-          label: gutter ? `gutter ${numeral.textContent}` : `${month}/${numeral.textContent}`,
+          label: `${month}/${numeral.textContent}`,
           state,
           ratio: ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05),
         },
@@ -107,11 +104,7 @@ function measureDayNumbers(page: Page): Promise<Numeral[]> {
   });
 }
 
-async function expectReadableDayNumbers(
-  page: Page,
-  expected: Numeral["state"][],
-  { todayIn = [] as Numeral["where"][] } = {},
-) {
+async function expectReadableDayNumbers(page: Page, expected: Numeral["state"][]) {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== "running"),
   );
@@ -123,15 +116,9 @@ async function expectReadableDayNumbers(
       state,
     ).toBe(true);
   }
-  for (const where of todayIn) {
-    expect(
-      numerals.some((numeral) => numeral.state === "today" && numeral.where === where),
-      `today in the ${where}`,
-    ).toBe(true);
-  }
   const unreadable = numerals
     .filter((numeral) => numeral.ratio < 4.5)
-    .map(({ where, label, state, ratio }) => `${where} ${label} (${state}) ${ratio.toFixed(2)}:1`);
+    .map(({ label, state, ratio }) => `${label} (${state}) ${ratio.toFixed(2)}:1`);
   expect(unreadable).toEqual([]);
 }
 
@@ -152,12 +139,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expectReadableDayNumbers(page, ["weekday", "weekend", "focused"]);
 
     // Hide every calendar so no chip covers today's number, then move focus
-    // off today so its own colour shows in both the cell and the day gutter.
+    // off today so its own colour shows.
     await hideCalendars(page);
     await grid.focus();
-    await expectReadableDayNumbers(page, ["weekday", "weekend", "focused", "today"], {
-      todayIn: ["cell", "gutter"],
-    });
+    await expectReadableDayNumbers(page, ["weekday", "weekend", "focused", "today"]);
   });
 
   test(`day numbers reach 4.5:1 when printed from the ${colorScheme} theme`, async ({
@@ -172,9 +157,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     // Printing keeps the theme class but paints on white paper.
     await page.emulateMedia({ colorScheme, media: "print" });
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-    await expectReadableDayNumbers(page, ["weekday", "weekend", "today"], {
-      todayIn: ["cell", "gutter"],
-    });
+    await expectReadableDayNumbers(page, ["weekday", "weekend", "today"]);
   });
 }
 

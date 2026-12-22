@@ -1,16 +1,20 @@
 import {
+  coversWholeDays,
   eventCalendarSpanDays,
   formatDateRange,
   formatTimeRange,
-  type EventSegment,
 } from "@julian/domain";
 import { FileText } from "lucide";
 import { cn } from "@/lib/utils";
+import type { ChipPlacement } from "@/year-view/month-grid-layout";
 import { icon } from "./icons";
 import { Message, canModify, type Event, type Model } from "./model";
 import type { Builder } from "./html";
 
-export type RenderMode = "full" | "compact" | "micro";
+// Pixels each event running underneath indents a chip by, up to a limit that
+// leaves room for a title in the narrowest column.
+const INDENT = 8;
+const MAX_INDENTS = 6;
 
 const highlightParts = (title: string, query: string) => {
   const needle = query.trim().toLocaleLowerCase();
@@ -41,27 +45,17 @@ const compactTitle = (title: string) => title.replace(/^\[[^\]]+\]\s*/, "").trim
 /** The drag type a chip carries its event key under, which the month columns accept. */
 export const EVENT_DRAG_TYPE = "application/x-julian-event";
 
-export const eventChip = (
-  model: Model,
-  segment: EventSegment,
-  event: Event,
-  options: {
-    readonly lane: number;
-    readonly laneCount: number;
-    readonly fullWidth: boolean;
-    readonly displayMode: RenderMode;
-  },
-  h: Builder,
-) => {
-  const { lane, laneCount, fullWidth, displayMode } = options;
-  const isSingleDay = segment.startDay === segment.endDay;
-  const dense = laneCount > 3;
-  const laneProgress = dense ? (lane - 1) / Math.max(1, laneCount - 1) : 0;
-  const totalEventDays = event.allDay ? eventCalendarSpanDays(event) : 0;
-  const metaLine = [
-    ...(isSingleDay ? [] : [`${segment.startDay}–${segment.endDay}`]),
-    ...(totalEventDays > 1 ? [`${totalEventDays} days`] : []),
-  ].join(" · ");
+/** The line under a multi-day title: its times, or its length when it fills whole days. */
+const chipMeta = (event: Event) => {
+  const days = eventCalendarSpanDays(event);
+  return !coversWholeDays(event) ? formatTimeRange(event) : days > 1 ? `${days} days` : null;
+};
+
+export const eventChip = (model: Model, placement: ChipPlacement, event: Event, h: Builder) => {
+  const { segment, depth, index, count, freeRows } = placement;
+  const indent = Math.min(depth, MAX_INDENTS) * INDENT;
+  const meta = freeRows > 1 ? chipMeta(event) : null;
+  const overlapped = count - index;
   const color =
     segment.calendarColor ??
     model.calendars.find((calendar) => calendar.id === event.calendarId)?.backgroundColor ??
@@ -78,9 +72,9 @@ export const eventChip = (
       cn(
         "calendar-event",
         "border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_16%,var(--background))] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--event-accent-color)_18%,transparent)] transition-[background-color] hover:bg-[color-mix(in_srgb,var(--event-accent-color)_26%,var(--background))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-[color-mix(in_srgb,var(--event-accent-color)_24%,var(--background))] dark:hover:bg-[color-mix(in_srgb,var(--event-accent-color)_34%,var(--background))]",
-        "event-bar group pointer-events-auto relative my-px flex min-h-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[5px] px-1.5 py-0.5 text-left text-xs font-medium focus-visible:ring-ring/60",
-        fullWidth ? "mx-0" : "mx-0.5",
-        dense && "event-bar-dense",
+        "event-bar group pointer-events-auto relative my-px flex min-h-0 min-w-0 cursor-pointer touch-none flex-col overflow-hidden rounded-[5px] px-1.5 py-1 text-left text-xs font-medium focus-visible:ring-ring/60",
+        // A gap in the page color separates a chip from the one it lies on.
+        (depth > 0 || index > 0) && "outline-1 outline-background",
         segment.isFirstSegment === false && "rounded-t-none",
         segment.isLastSegment === false && "rounded-b-none",
       ),
@@ -88,40 +82,32 @@ export const eventChip = (
     .style({
       "--event-accent-color": color,
       gridRow: `${segment.startDay} / ${segment.endDay + 1}`,
-      gridColumn: dense ? "1 / -1" : fullWidth ? "1 / -1" : `${lane} / ${lane + 1}`,
-      width: dense && "32%",
-      left: dense && `${laneProgress * 68}%`,
+      gridColumn: "1 / 2",
+      marginLeft: `calc(${indent}px + (100% - ${indent}px) * ${index / count})`,
     })
     .on("click", Message.ClickedEvent({ key: segment.id }))
     .children(
       h.span
         .class(
           cn(
-            "event-bar-title overflow-hidden text-xs",
-            displayMode === "micro" && "year-grid-text-caption leading-tight",
-            displayMode === "compact" && "leading-tight",
-            displayMode === "full" && "leading-snug",
+            "event-bar-title min-w-0 text-xs leading-[20px]",
+            freeRows > 2 ? "line-clamp-2" : "truncate",
           ),
         )
+        // Same-day events cover the right of this one, so its title stops there.
+        .style({ maxWidth: overlapped > 1 && `${100 / overlapped}%` })
         .children(highlightedText(compactTitle(title), model, h)),
-      !event.allDay &&
-        displayMode === "full" &&
-        !isSingleDay &&
+      meta &&
         h.span
-          .class("event-bar-time truncate text-[9px] text-foreground")
-          .children(formatTimeRange(event)),
+          .class("event-bar-meta truncate text-[10px] font-normal text-foreground/75")
+          .style({ maxWidth: overlapped > 1 && `${100 / overlapped}%` })
+          .children(meta),
       event.description &&
-        displayMode === "full" &&
         h.span
           .class("absolute right-2 bottom-1.5 opacity-0 transition-opacity group-hover:opacity-60")
           .attr("aria-label", "Has description")
           .attr("title", "Has description")
           .children(icon(h, FileText, "h-3 w-3 text-muted-foreground")),
-      displayMode === "full" &&
-        metaLine.length > 0 &&
-        h.span
-          .class("event-bar-meta mt-auto shrink-0 text-[10px] font-normal text-foreground/75")
-          .children(metaLine),
     );
   // Writable all-day events can be dragged onto another day of the grid.
   return event.allDay && canModify(model, event)

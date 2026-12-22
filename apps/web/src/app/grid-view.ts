@@ -6,11 +6,11 @@ import {
   type MonthSegments,
 } from "@julian/domain";
 import { cellDomId } from "@/year-view/year-grid-keyboard";
-import { visibleYearEventLaneMap } from "@/year-view/month-grid-layout";
+import { chipPlacements } from "@/year-view/month-grid-layout";
 import { cn } from "@/lib/utils";
 import { Message, eventKey, visibleEvents, type Model } from "./model";
 import { dateLabel, monthName, type Builder, type Content } from "./html";
-import { EVENT_DRAG_TYPE, eventChip, type RenderMode } from "./event-chip";
+import { EVENT_DRAG_TYPE, eventChip } from "./event-chip";
 import { YearApplication } from "./refs";
 
 const DAYS_IN_GRID = 31;
@@ -33,17 +33,12 @@ const gridMonths = (model: Model, columns: readonly number[]): readonly GridMont
   });
 };
 
-const templateColumns = (lanes: number) => `repeat(${Math.max(1, lanes)}, minmax(0, 1fr))`;
 // Matches the day rows' height in the grid stylesheet.
 const DAY_ROW_HEIGHT = 30;
 
-const todayLongLabel = (date: string) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(
-    new Date(`${date}T00:00:00`),
-  );
-
-const marker = (h: Builder, className: string) =>
-  h.span.class(className).attr("aria-hidden", "true");
+const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
+const weekday = new Intl.DateTimeFormat("en", { weekday: "long" });
+const weekdayName = (date: string) => weekday.format(new Date(`${date}T00:00:00`));
 
 const dayCell = (
   model: Model,
@@ -61,15 +56,15 @@ const dayCell = (
     .key(`day-${day}`)
     .attr("data-day-cell-frame", String(day))
     .attr("aria-current", isFocused && model.details ? "true" : undefined)
-    .style({ gridRow: `${day} / ${day + 1}`, gridColumn: "1 / -1" })
+    .attr("data-focused-day", isFocused ? "" : undefined)
+    .style({ gridRow: `${day} / ${day + 1}` })
     .class(
       cn(
         "relative min-w-0 border-b border-border/50",
         !exists && "border-b-0",
         weekend && "bg-muted/60 dark:bg-muted/35",
         exists && isToday && "bg-[var(--accent-brand)]/5",
-        isFocused &&
-          "z-30 rounded-[3px] ring-2 ring-inset ring-[var(--accent-brand)] bg-[var(--accent-brand)]/12",
+        isFocused && "bg-[var(--accent-brand)]/12",
       ),
     );
   return exists
@@ -80,24 +75,22 @@ const dayCell = (
           h.span
             .class(
               cn(
-                "year-grid-text-micro pointer-events-none absolute right-1 top-1 z-20 select-none rounded-[2px] px-0.5 tabular-nums text-muted-foreground",
-                isToday && "font-semibold text-[var(--accent-brand-text)]",
-                isFocused && "text-foreground/80",
+                "year-grid-text-micro year-grid-weekday pointer-events-none absolute top-1/2 left-1 w-3 -translate-y-1/2 text-center text-muted-foreground select-none",
+                (isFocused || isToday) && "text-foreground",
+              ),
+            )
+            .attr("aria-hidden", "true")
+            .children(WEEKDAY_INITIALS[new Date(year, month, day).getDay()] ?? ""),
+          h.span
+            .class(
+              cn(
+                "year-grid-text-day year-grid-day-number pointer-events-none absolute top-1/2 left-4 w-[1.125rem] -translate-y-1/2 rounded-[4px] py-[3px] text-center text-muted-foreground select-none",
+                isFocused && "text-foreground",
+                isToday && "bg-[var(--accent-brand-text)] font-semibold text-background",
               ),
             )
             .attr("aria-hidden", "true")
             .children(String(day)),
-          isToday &&
-            !isFocused &&
-            marker(
-              h,
-              "pointer-events-none absolute left-0 top-0 h-full w-0.5 bg-[var(--accent-brand)]/70",
-            ),
-          isFocused &&
-            marker(
-              h,
-              "pointer-events-none absolute left-0 top-0 h-full w-1 rounded-l-[3px] bg-[var(--accent-brand)]",
-            ),
         )
     : cell;
 };
@@ -105,16 +98,18 @@ const dayCell = (
 const isPreview = (model: Model, month: GridMonth) => month.year !== model.year;
 
 const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
-  const { lanes, laneCount } = visibleYearEventLaneMap(month.segments);
   const daysInMonth = new Date(month.year, month.month + 1, 0).getDate();
   const todayDay =
     model.today.startsWith(`${month.year}-`) && Number(model.today.slice(5, 7)) - 1 === month.month
       ? Number(model.today.slice(8, 10))
       : null;
-  const renderMode: RenderMode = laneCount >= 7 ? "micro" : laneCount >= 5 ? "compact" : "full";
-  const bars = month.segments.flatMap((segment) => {
-    const event = model.events.find((item) => eventKey(item) === segment.id);
-    return event && (event.allDay || segment.isMultiDay) ? [{ segment, event }] : [];
+  const focusedDay =
+    model.date.startsWith(`${month.year}-`) && Number(model.date.slice(5, 7)) - 1 === month.month
+      ? Number(model.date.slice(8, 10))
+      : null;
+  const bars = chipPlacements(month.segments).flatMap((placement) => {
+    const event = model.events.find((item) => eventKey(item) === placement.segment.id);
+    return event ? [{ placement, event }] : [];
   });
   return (
     h.div
@@ -142,8 +137,7 @@ const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
         h.div.class("relative h-full").children(
           h.div.class("absolute inset-0").children(
             h.div
-              .class("year-grid-rows absolute inset-0 z-0 grid gap-x-0 gap-y-0 overflow-hidden")
-              .style({ gridTemplateColumns: templateColumns(laneCount) })
+              .class("year-grid-rows absolute inset-0 z-0 grid gap-0 overflow-hidden")
               .children(
                 Array.from({ length: DAYS_IN_GRID }, (_, index) =>
                   dayCell(
@@ -158,55 +152,24 @@ const monthColumn = (model: Model, month: GridMonth, h: Builder) => {
               ),
             h.div
               .class(
-                "year-grid-rows pointer-events-none absolute inset-0 z-20 grid gap-x-0 gap-y-0 overflow-hidden",
+                "year-grid-rows pointer-events-none absolute inset-y-0 right-0 left-[var(--day-rail-width)] z-20 grid grid-cols-1 gap-0 overflow-hidden",
               )
-              .style({ gridTemplateColumns: templateColumns(laneCount) })
-              .children(
-                bars.map(({ segment, event }) =>
-                  eventChip(
-                    model,
-                    segment,
-                    event,
-                    {
-                      lane: lanes.get(segment.id) ?? 1,
-                      laneCount,
-                      fullWidth: laneCount <= 1,
-                      displayMode: renderMode,
-                    },
-                    h,
-                  ),
-                ),
-              ),
+              .children(bars.map(({ placement, event }) => eventChip(model, placement, event, h))),
+            // Above the chips, which fill the row and would hide an outline on the cell.
+            focusedDay !== null &&
+              h.div
+                .class(
+                  "pointer-events-none absolute inset-x-0 z-30 rounded-[3px] ring-2 ring-[var(--accent-brand)] ring-inset print:hidden",
+                )
+                .style({
+                  top: `${((focusedDay - 1) / DAYS_IN_GRID) * 100}%`,
+                  height: `${100 / DAYS_IN_GRID}%`,
+                })
+                .attr("aria-hidden", "true"),
           ),
         ),
       )
   );
-};
-
-const gutterCell = (h: Builder) =>
-  h.div
-    .class("sticky left-0 z-20 w-[var(--day-gutter-width)] shrink-0 bg-background")
-    .attr("aria-hidden", "true");
-
-const gutterRow = (model: Model, day: number, h: Builder) => {
-  const isTodayRow =
-    model.today.startsWith(`${model.year}-`) && Number(model.today.slice(8, 10)) === day;
-  return h.div
-    .class(
-      cn(
-        "year-grid-text-day relative flex items-center justify-center border-b border-border/50 text-muted-foreground",
-        isTodayRow && "font-semibold text-[var(--accent-brand-text)]",
-      ),
-    )
-    .attr("aria-label", isTodayRow ? todayLongLabel(model.today) : undefined)
-    .children(
-      isTodayRow &&
-        marker(
-          h,
-          "pointer-events-none absolute left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[var(--accent-brand)]",
-        ),
-      h.span.class("relative z-10").children(String(day)),
-    );
 };
 
 export const gridView = (model: Model, h: Builder) => {
@@ -250,7 +213,7 @@ export const gridView = (model: Model, h: Builder) => {
     h.div
       .class(cn("flex min-w-max gap-1", className))
       .style({ height })
-      .children(gutterCell(h), ...columns(key, cell));
+      .children(columns(key, cell));
   const previewEdge = (month: GridMonth) =>
     isPreview(model, month) && month.month === 0 && "border-l-2 border-l-foreground/40";
 
@@ -284,7 +247,7 @@ export const gridView = (model: Model, h: Builder) => {
               .class("sr-only")
               .attr("aria-live", "polite")
               .attr("aria-atomic", "true")
-              .children(dateLabel(model.date)),
+              .children(`${weekdayName(model.date)}, ${dateLabel(model.date)}`),
             h.div
               .class("flex min-h-full min-w-max flex-1 flex-col px-[var(--grid-pad-x)] pb-4")
               .children(
@@ -321,23 +284,9 @@ export const gridView = (model: Model, h: Builder) => {
                 h.div
                   .class("year-grid-top-pad flex min-h-0 min-w-max flex-1 overflow-visible")
                   .children(
-                    h.div.class("year-grid-height relative flex min-w-max gap-1").children(
-                      h.div
-                        .class(
-                          "year-grid-height sticky left-0 z-20 flex w-[var(--day-gutter-width)] flex-shrink-0 flex-col bg-background",
-                        )
-                        .children(
-                          h.div
-                            .class("year-grid-rows grid")
-                            .attr("role", "presentation")
-                            .children(
-                              Array.from({ length: DAYS_IN_GRID }, (_, index) =>
-                                gutterRow(model, index + 1, h),
-                              ),
-                            ),
-                        ),
-                      ...columns("body", (month) => monthColumn(model, month, h)),
-                    ),
+                    h.div
+                      .class("year-grid-height relative flex min-w-max gap-1")
+                      .children(...columns("body", (month) => monthColumn(model, month, h))),
                   ),
               ),
           ),

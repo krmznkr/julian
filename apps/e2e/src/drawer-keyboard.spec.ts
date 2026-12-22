@@ -121,9 +121,10 @@ for (const width of [320, 412, 767]) {
         await expect(page.getByRole("option", { name: /Sprint 14/ })).toHaveCount(0);
 
         await drawerSettled(page);
-        // The old portal's actual pointer position must now hit Calendars.
+        // The old portal's actual pointer position must now hit Calendars. At
+        // 767px only the portal's left edge lies over the drawer's panel.
         // Clicking empty drawer space focuses its tabindex=-1 container itself.
-        await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        await page.mouse.click(box!.x + 8, box!.y + box!.height / 2);
         await expect(drawer(page)).toBeFocused();
         await page.keyboard.press("Tab");
         await focusInsideDrawer(page);

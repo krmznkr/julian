@@ -7,8 +7,27 @@ import { expect, test } from "./fixtures";
 
 const widths = [600, 768, 900, 1023, 1024, 1100, 1279, 1280, 1366, 1440, 1535, 1536, 1920] as const;
 
-// The longest label the badge can show: one failed source named by its raw id.
-const LONG_BADGE = "Could not load calendar:c_0123456789abcdef@group.calendar.google.com";
+// The longest label the failure badge can show: a source named by its raw id.
+const LONG_ID = "c_0123456789abcdef@group.calendar.google.com";
+
+/** Signs in against a fake Google whose only calendar fails to load. */
+async function openWithFailedCalendar(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem("google:access_token", "test-access-token");
+    localStorage.setItem("google:expires_at", String(new Date("2036-01-01").getTime()));
+  });
+  await page.route("https://**.googleapis.com/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/calendarList"))
+      await route.fulfill({
+        json: { items: [{ id: LONG_ID, summary: LONG_ID, accessRole: "reader" }] },
+      });
+    else if (pathname.endsWith("/events"))
+      await route.fulfill({ status: 403, json: { error: { message: "Rejected by test" } } });
+    else await route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/2026?month=3&day=10");
+}
 
 const layoutProblems = (page: Page) =>
   page.locator("header").evaluate((header) => {
@@ -51,14 +70,13 @@ for (const width of widths) {
       expect(await layoutProblems(page)).toEqual([]);
 
       // A failure badge names the source; it truncates instead of spilling.
-      await page
-        .locator("header [role=status]")
-        .first()
-        .locator("span")
-        .last()
-        .evaluate((label, text) => {
-          label.textContent = text;
-        }, LONG_BADGE);
+      await openWithFailedCalendar(page);
+      await expect(
+        page
+          .locator("header")
+          .getByText(/^Could not load/)
+          .filter({ visible: true }),
+      ).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
     });
   });

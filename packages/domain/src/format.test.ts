@@ -49,6 +49,13 @@ describe("formatTimeRange", () => {
       "9:30 AM – 2:00 PM",
     );
   });
+
+  it("calls a timed event that runs midnight to midnight all day", () => {
+    expect(formatTimeRange(timed("2026-12-22T00:00:00", "2027-01-01T00:00:00"))).toBe("All day");
+    expect(formatTimeRange(timed("2026-12-22T00:00:00", "2026-12-31T12:00:00"))).toBe(
+      "12:00 AM – 12:00 PM",
+    );
+  });
 });
 
 describe("eventCalendarSpanDays", () => {

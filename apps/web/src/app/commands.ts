@@ -316,9 +316,6 @@ export const RevealDate = Command.make(
       const column = cell?.closest<HTMLElement>("[data-month-column]");
       const header = root.querySelector<HTMLElement>("[data-year-grid-header]");
       if (!cell || !column || !header) return Component.noop;
-      const gutter =
-        root.querySelector<HTMLElement>(".year-grid-height.sticky")?.getBoundingClientRect()
-          .width ?? 44;
       const area = root.getBoundingClientRect();
       const box = cell.getBoundingClientRect();
       const columnBox = column.getBoundingClientRect();
@@ -326,8 +323,7 @@ export const RevealDate = Command.make(
         columnBox.left -
         area.left +
         root.scrollLeft -
-        gutter -
-        Math.max(0, (root.clientWidth - gutter - columnBox.width) / 2);
+        Math.max(0, (root.clientWidth - columnBox.width) / 2);
       const top =
         box.top < header.getBoundingClientRect().bottom
           ? root.scrollTop + box.top - header.getBoundingClientRect().bottom

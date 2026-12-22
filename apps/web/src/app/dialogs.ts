@@ -527,7 +527,7 @@ const settingsSelect = (
     );
 
 const settingsBody = (model: Model, h: Builder) => [
-  dialogHeader(h, "Appearance", `Julian ${buildLabel(BUILD_INFO)}`),
+  dialogHeader(h, "Settings", `Julian ${buildLabel(BUILD_INFO)}`),
   h.div
     .class("grid gap-4")
     .children(
@@ -543,6 +543,11 @@ const settingsBody = (model: Model, h: Builder) => [
     ),
   dialogFooter(
     h,
+    h.button
+      .attr("type", "button")
+      .class(buttonClass("ghost"))
+      .on("click", act("help"))
+      .children("Keyboard shortcuts"),
     h.button
       .attr("type", "button")
       .class(buttonClass("outline"))
@@ -566,7 +571,7 @@ const dialogLabel = (dialog: Model["dialog"]) =>
               ? "Commands"
               : dialog === "calendars"
                 ? "Calendars"
-                : "Appearance";
+                : "Settings";
 
 const panelWidth = (dialog: Model["dialog"]) =>
   dialog === "help"

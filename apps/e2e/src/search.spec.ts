@@ -5,7 +5,7 @@ test("/ searches the year, highlights matches, and Escape clears", async ({ demo
   const before = await grid.getByRole("button").count();
 
   const search = page.getByRole("searchbox", { name: "Search events" });
-  await expect(search).toHaveAttribute("placeholder", "Search  /");
+  await expect(search).toHaveAttribute("placeholder", "Search events  /");
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
   await search.fill("lisbon");

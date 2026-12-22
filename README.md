@@ -21,8 +21,9 @@ The signed-in calendar and demo share one Model, update function and view.
 
 ## Features
 
-- **Year grid:** all-day, multi-day, and timed events laid out in lanes, one
-  column per month, with Google Tasks on their due dates.
+- **Year grid:** all-day and multi-day events, one column per month, with
+  Google Tasks on their due dates. Overlapping events nest, so every title
+  keeps its own row.
 - **Timeline:** press `V` (or use the layout switch) for one row per calendar
   and the days running left to right, like a Gantt chart. Zoom between a week,
   a month, a quarter and the whole year; `[` and `]` step through it. It

@@ -155,7 +155,7 @@ Calendar/event fetch failures are isolated per calendar, and task-list failures
 are isolated per list. A partial year can therefore render even when one Google
 resource fails. Each isolated failure is recorded in the load result's
 `failures`, carried through the data port into view state, and reported by the
-sidebar's sync badge — so a partially loaded year is visibly partial rather than
+top bar's failure badge — so a partially loaded year is visibly partial rather than
 looking like an empty one. Creating, renaming, and deleting events call the
 Calendar API directly, then update the immutable Model. Google Tasks
 are read-only in Julian.
@@ -171,8 +171,19 @@ with a date field instead.
 
 Search filters the visible events by title, description and calendar name
 before month segmentation (`visibleEvents` in `app/model.ts`), and the
-chips wrap matches in `<mark>`. `/` focuses the field; Escape clears it
+chips wrap matches in `<mark>`. `/` focuses the field, and the button at its
+end opens the commands; Escape clears it
 and returns focus to the grid.
+
+`chipPlacements` in `year-view/month-grid-layout.ts` places the chips of a
+month. An event fills the column from the day it starts, later starters lie on
+top of it with an indent, and only events that start on the same day share the
+width. Titles sit on an event's first row, so no chip covers another's title.
+Timed events that run midnight to midnight read "All day" (`coversWholeDays` in
+`packages/domain`).
+
+The top bar shows sync state only when a calendar fails to load. Theme, text
+size, density and the shortcut list are in the Settings dialog.
 
 Printing renders every month (virtualization stands down between
 `beforeprint` and `afterprint`) and a print stylesheet shrinks the columns and
