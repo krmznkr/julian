@@ -6,7 +6,7 @@ description: >
 
 inputs:
   channel:
-    description: stable | nightly
+    description: stable (anything else builds as dev)
     required: true
 
 outputs:

@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // What a link-preview bot sees: the served HTML, with no scripts run.
 test.use({ javaScriptEnabled: false });
 
-// Stable or nightly, depending on the channel the build was made for.
-const SHARE_ORIGIN = /^https:\/\/julian(-nightly)?\.krmznkr\.com$/;
+const SHARE_ORIGIN = "https://julian.krmznkr.com";
 
 const meta = (page: Page, key: string) =>
   page.locator(`head meta[property="${key}"], head meta[name="${key}"]`).getAttribute("content");
@@ -26,7 +25,7 @@ for (const { path, url, title } of PAGES) {
     expect(await meta(page, "robots")).toContain("noindex");
 
     const pageUrl = new URL((await meta(page, "og:url")) ?? "");
-    expect(pageUrl.origin).toMatch(SHARE_ORIGIN);
+    expect(pageUrl.origin).toBe(SHARE_ORIGIN);
     expect(pageUrl.pathname).toBe(url);
 
     const image = new URL((await meta(page, "og:image")) ?? "");

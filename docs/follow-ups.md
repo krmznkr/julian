@@ -5,21 +5,17 @@ for `julian.krmznkr.com`. Design details live in [`security.md`](security.md).
 
 ## Open action items
 
-- [x] **Authorize the nightly OAuth redirect.** Verified 2026-10-19 in Google
-      Cloud project `krmznkr-julian`: the nightly JavaScript origin and
-      `/auth/callback` redirect are saved in the production OAuth client.
-      Google 2-step verification is enabled on the public account.
 - [x] **Authorize the local `127.0.0.1` callbacks.** Both `:3000` and `:8787`
       origins and `/auth/callback` redirects were saved and verified 2026-10-19.
 - [x] **Create environment and preview Cloudflare tokens.** Verified 2026-10-19:
-      `CLOUDFLARE_API_TOKEN` exists in the `production` and `nightly`
-      environments; least-privilege `CLOUDFLARE_PREVIEW_TOKEN` is set.
+      `CLOUDFLARE_API_TOKEN` exists in the `production` environment;
+      least-privilege `CLOUDFLARE_PREVIEW_TOKEN` is set.
 - [x] **Remove the repository Cloudflare deploy token after proof.** Done
       2026-10-20. Release run `39359783565` deployed `v0.3.0` (`ce6890d`) with
       the `production` environment `CLOUDFLARE_API_TOKEN`: smoke check passed
       on attempt 1, 100% promotion at 02:37:07Z, no rollback. The
       repository-level copy was then deleted, and `gh secret list` no longer
-      shows it. The `production` and `nightly` environment tokens stay.
+      shows it. The `production` environment token stays.
 - [ ] **Confirm Sentry ingestion for the current release.** For `v0.3.0`
       (`ce6890d`), no event or trace had been seen in Sentry as of 2026-10-20
       02:41:40Z. Confirm one arrives tagged with the release (see
@@ -29,13 +25,9 @@ for `julian.krmznkr.com`. Design details live in [`security.md`](security.md).
       already depends on `@puppeteer/browsers` 3 without `extract-zip`. The
       `puppeteer-core@24.43.1>@puppeteer/browsers` override matched nothing and
       was removed on 2026-11-14.
-- [x] **Check the nightly custom domain.** `julian-nightly.krmznkr.com`
-      resolves and serves the nightly channel, verified 2026-10-19.
-- [x] **Set the nightly Worker secret.** `nightly.yml` now copies the
-      `GOOGLE_CLIENT_SECRET` GitHub secret into the nightly Worker on every run.
 - [x] **Tag the baseline release.** `v0.1.5` marks the release-please baseline.
-- [x] **Create the `production` and `nightly` GitHub environments.** Both
-      environments and their deploy secrets were verified 2026-10-19.
+- [x] **Create the `production` GitHub environment.** The
+      environment and its deploy secret were verified 2026-10-19.
 - [ ] **Turn on Cloudflare as code.** Widen the API token, bootstrap the Alchemy
       state store, review the adoption plan, apply once, then set the
       `ALCHEMY_ENABLED` repository variable. Steps in
@@ -97,7 +89,7 @@ for `julian.krmznkr.com`. Design details live in [`security.md`](security.md).
 
 - **Bot blocklist:** `BLOCKED_USER_AGENTS` in `apps/edge/src/guards.ts`.
 - **Rate limits:** `SITE_RATELIMIT` (240/60s) and `OAUTH_RATELIMIT` (12/60s),
-  with separate namespaces for nightly, in `infra/src/config.ts` (`period` must be `10` or `60`); regenerate
+  in `infra/src/config.ts` (`period` must be `10` or `60`); regenerate
   `apps/edge/wrangler.jsonc` with `bun run --cwd infra wrangler:generate`.
 - **OAuth body cap:** `MAX_OAUTH_BODY_BYTES` in `apps/edge/src/oauth.ts`.
 

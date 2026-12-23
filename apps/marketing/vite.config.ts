@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { currentBuildInfo } from "@julian/release/node";
-import { siteOrigin, withShareMeta } from "@julian/release/share";
+import { SITE_ORIGIN, withShareMeta } from "@julian/release/share";
 import { renderPartials } from "./src/partials.ts";
 
 const info = currentBuildInfo();
@@ -20,9 +20,7 @@ const partials = (): Plugin => ({
   transformIndexHtml: {
     order: "pre",
     handler: (html, { filename }) =>
-      renderPartials(
-        withShareMeta(html, { origin: siteOrigin(info.channel), path: publicPath(filename) }),
-      ),
+      renderPartials(withShareMeta(html, { origin: SITE_ORIGIN, path: publicPath(filename) })),
   },
 });
 

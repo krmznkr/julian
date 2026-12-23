@@ -128,7 +128,6 @@ describe("OAuth proxy", () => {
   it.each([
     ["dev", 200],
     ["stable", 403],
-    ["nightly", 403],
   ])("on the %s channel answers a localhost origin with %i", async (channel, status) => {
     const google = async () => new Response('{"access_token":"a"}', { status: 200 });
     const response = await serve(

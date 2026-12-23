@@ -19,9 +19,7 @@ describe("production gate", () => {
   it.each([
     { ...build, production: false },
     { ...build, channel: "dev" },
-    { ...build, channel: "nightly" },
     { ...build, origin: "http://127.0.0.1:3000" },
-    { ...build, origin: "https://julian-nightly.krmznkr.com" },
     { ...build, origin: "https://julian.example.workers.dev" },
   ])("does not load SDKs outside the production build and origin: %j", async (value) => {
     expect(isProduction(value)).toBe(false);

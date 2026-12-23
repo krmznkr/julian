@@ -177,19 +177,17 @@ lock accepts `localhost` and `127.0.0.1`. The confidential client secret is
 never a Vite variable and must not be committed or given a `VITE_` prefix.
 
 The Google Cloud project is `krmznkr-julian`. `VITE_GOOGLE_CLIENT_ID` is public
-by design; `GOOGLE_CLIENT_SECRET` lives only in the personal 1Password vault,
-the Cloudflare Worker secret store and the `GOOGLE_CLIENT_SECRET` GitHub secret
-(used by the nightly deploy). The OAuth client must list each origin you use as
+by design; `GOOGLE_CLIENT_SECRET` lives only in the personal 1Password vault and
+the Cloudflare Worker secret store. The OAuth client must list each origin you use as
 a JavaScript origin and its `/auth/callback` as a redirect URI:
 
-| Where                 | Origin                               | Redirect URI                                       |
-| --------------------- | ------------------------------------ | -------------------------------------------------- |
-| Production            | `https://julian.krmznkr.com`         | `https://julian.krmznkr.com/auth/callback`         |
-| Nightly               | `https://julian-nightly.krmznkr.com` | `https://julian-nightly.krmznkr.com/auth/callback` |
-| `wrangler dev`        | `http://127.0.0.1:8787`              | `http://127.0.0.1:8787/auth/callback`              |
-| Vite dev (start only) | `http://127.0.0.1:3000`              | `http://127.0.0.1:3000/auth/callback`              |
+| Where                 | Origin                       | Redirect URI                               |
+| --------------------- | ---------------------------- | ------------------------------------------ |
+| Production            | `https://julian.krmznkr.com` | `https://julian.krmznkr.com/auth/callback` |
+| `wrangler dev`        | `http://127.0.0.1:8787`      | `http://127.0.0.1:8787/auth/callback`      |
+| Vite dev (start only) | `http://127.0.0.1:3000`      | `http://127.0.0.1:3000/auth/callback`      |
 
-Verified on 2026-10-19: production, nightly and both `127.0.0.1` origins and
+Verified on 2026-10-19: production and both `127.0.0.1` origins and
 callbacks above are registered in the production OAuth client. Earlier
 `localhost:5173` and `localhost:3000` callbacks were retained. Google 2-step
 verification is enabled on the public account.
@@ -203,7 +201,7 @@ There is no Julian database.
 
 ## Observability
 
-Telemetry is disabled locally and on nightly. It runs only in a
+Telemetry is disabled locally. It runs only in a
 stable production build on `julian.krmznkr.com`. No telemetry credentials are
 needed for development. Privacy controls and private deployment source maps are
 documented in [`observability.md`](observability.md).

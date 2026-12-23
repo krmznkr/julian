@@ -25,7 +25,7 @@ Julian is a portfolio showcase linked from a resume/GitHub. It should be:
 | Active account (hosts Julian) | `93527c9983d1c08638cb9c1de99f0450` (`krmznkr@gmail.com`, Google SSO)      |
 | Active zone                   | `krmznkr.com` — `08ca23de1d0f3b5923e975f0ece74251`, **Free Website** plan |
 | Custom domain                 | `julian.krmznkr.com` (`workers_dev: false`, so no `*.workers.dev` URL)    |
-| Deploy target in CI           | `deploy-stable.yml` / `nightly.yml` → account `93527…`                    |
+| Deploy target in CI           | `deploy-stable.yml` → account `93527…`                                    |
 
 > A separate personal account (`c57b…`) holds an old `status: moved` copy of the
 > `krmznkr.com` zone plus unrelated projects. That copy is inert. Any dashboard
@@ -89,9 +89,6 @@ Native Workers rate limiting (no KV/DB, no billing), keyed by
 | `SITE_RATELIMIT`  | 240 req / 60s | every request (volumetric abuse cap)            |
 | `OAUTH_RATELIMIT` | 12 req / 60s  | `/api/oauth/*` only (credential-exchange abuse) |
 
-Production and nightly use separate namespace IDs (`1001`/`1002` and
-`2001`/`2002`), so nightly traffic never spends production's budget.
-
 Over-limit returns `429`. `period` must be `10` or `60`. Limits are best-effort
 and enforced per Cloudflare location, which is fine for abuse mitigation.
 
@@ -106,9 +103,9 @@ the client secret stays server-side. `checkRequest()` enforces:
 
 - `POST` only (else `405`).
 - `Origin` header must pass `isAllowedOrigin(origin, channel)`, else `403`:
-  `https://julian.krmznkr.com` and `https://julian-nightly.krmznkr.com`, plus the
+  `https://julian.krmznkr.com`, plus the
   `localhost`/`127.0.0.1` dev servers (Vite on 3000 or 5173, `wrangler dev` on 8787) only when
-  `APP_CHANNEL` is `dev` (local `wrangler dev`). Stable and nightly deploys never accept a
+  `APP_CHANNEL` is `dev` (local `wrangler dev`). Production never accepts a
   local origin.
 - The origin lock is **not authentication**: it stops cross-site pages in a
   browser, but any non-browser client can forge `Origin`. The rate limit and
@@ -164,7 +161,7 @@ Two signals ask search engines not to index the site:
 
 These are requests that well-behaved search engines honor, not access control.
 
-No `robots.txt` is served. On stable and nightly, a plain request for
+No `robots.txt` is served. In production, a plain request for
 `/robots.txt` gets the Worker's `404 Not Found` (checked 2026-10-28; covered by
 `apps/edge/src/site.test.ts`). A browser-style navigation to it gets the app
 shell instead, which carries both signals above. Under RFC 9309 a `404` for
@@ -181,7 +178,7 @@ leave bare URLs indexed.
 
 Link previews are separate from search. The landing page, `/demo` and the app
 shell carry Open Graph and `twitter:card` tags with an absolute
-`/og-image.png` URL on the build's channel origin (`packages/release/src/share.ts`),
+`/og-image.png` URL on the production origin (`packages/release/src/share.ts`),
 so a link pasted into LinkedIn, Slack, Discord or iMessage shows a title, a
 description and an image. Those bots are not on the blocked list, and the
 `noindex` signals above stay in place. There is no sitemap.
@@ -203,8 +200,8 @@ bun run --cwd apps/edge wrangler secret put GOOGLE_CLIENT_SECRET
 ## Deploying
 
 Production ships from release tags, not from pushes to `main`; see
-[`releasing.md`](releasing.md) for the nightly and stable channels.
-Each one builds through `.github/actions/build-web`, which verifies no secret
+[`releasing.md`](releasing.md) for the release flow.
+It builds through `.github/actions/build-web`, which verifies no secret
 leaked into `dist/` before Wrangler runs against account `93527…`.
 
 Manual break-glass deploy (needs a Workers-scoped token for account `93527…`):

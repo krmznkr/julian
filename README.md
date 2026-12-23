@@ -44,7 +44,7 @@ The signed-in calendar and demo share one Model, update function and view.
 | Hexagonal UI      | The year view talks to ports; the live app plugs in Google, the demo plugs in an in-memory store, so the demo runs the real view ([`year-view-ports.ts`](apps/web/src/year-view/year-view-ports.ts))                                                              |
 | Pure domain       | Date math and lane layout with no UI or I/O, tested across five time zones ([`packages/domain`](packages/domain))                                                                                                                                                   |
 | Security          | The client secret never reaches the browser; CSP and hardening headers defined once ([`packages/security`](packages/security)); threat model in [`docs/security.md`](docs/security.md)                                                                                 |
-| Releases          | Semver from Conventional Commits, nightly channel, gradual stable rollout with automatic rollback ([`docs/releasing.md`](docs/releasing.md))                                                                                                           |
+| Releases          | Semver from Conventional Commits, gradual rollout with automatic rollback ([`docs/releasing.md`](docs/releasing.md))                                                                                                           |
 
 ## Architecture
 
@@ -82,7 +82,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | `packages/google`        | Effect services for Google OAuth and Calendar             |
 | `packages/security`      | Security headers shared by the Worker and the build       |
 | `packages/observability` | Production browser telemetry with privacy allowlists      |
-| `packages/release`       | Version strings for each release channel                  |
+| `packages/release`       | Version strings for release and dev builds                 |
 | `packages/config`        | Shared TypeScript configuration                           |
 | `infra`                  | Cloudflare resources as code (Alchemy, Effect)            |
 

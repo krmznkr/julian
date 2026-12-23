@@ -21,21 +21,21 @@ flowchart LR
 
 | Resource                                                          | Declared in            | Applied by                     |
 | ----------------------------------------------------------------- | ---------------------- | ------------------------------ |
-| Workers `julian` and `julian-nightly`                             | `infra/src/config.ts`  | wrangler (`deploy`/`versions`) |
+| Worker `julian`                                                   | `infra/src/config.ts`  | wrangler (`deploy`/`versions`) |
 | Assets (`../web/dist`, `run_worker_first`, SPA fallback)          | `infra/src/config.ts`  | wrangler                       |
-| `SITE_RATELIMIT` (240/60s), `OAUTH_RATELIMIT` (12/60s), per Worker | `infra/src/config.ts`  | wrangler                       |
+| `SITE_RATELIMIT` (240/60s), `OAUTH_RATELIMIT` (12/60s)             | `infra/src/config.ts`  | wrangler                       |
 | `GOOGLE_CLIENT_ID` var                                            | `infra/src/config.ts`  | wrangler                       |
 | `GOOGLE_CLIENT_SECRET` secret                                     | name only, never value | `wrangler secret put`          |
-| Custom domains `julian.krmznkr.com`, `julian-nightly.krmznkr.com` | `infra/src/config.ts`  | wrangler                       |
+| Custom domain `julian.krmznkr.com`                                | `infra/src/config.ts`  | wrangler                       |
 | Zone `krmznkr.com` (adopted, retained)                            | `infra/alchemy.run.ts` | Alchemy                        |
 | Managed `robots.txt` (bot management)                             | `infra/alchemy.run.ts` | Alchemy                        |
 
-### Why wrangler still deploys the Workers
+### Why wrangler still deploys the Worker
 
 The release flow in [`releasing.md`](releasing.md) depends on things only
 wrangler does: `wrangler versions upload` + `versions deploy` for gradual
 rollout, per-deploy `--var` for `APP_VERSION`/`APP_CHANNEL`/`APP_COMMIT`, and `wrangler rollback`. If Alchemy
-also owned the Worker scripts, every Alchemy apply would deploy a new version at
+also owned the Worker script, every Alchemy apply would deploy a new version at
 100% and race those flows. So Alchemy owns the zone, and the Worker shape lives
 in `config.ts` and is rendered into `apps/edge/wrangler.jsonc`.
 
@@ -68,7 +68,6 @@ drifts from the config, so `bun run test:coverage` catches a forgotten regenerat
 | `infra.yml` → `plan`  | PRs touching `infra/`, `apps/edge/`, the lockfile; dispatch | `alchemy plan`                  |
 | `infra.yml` → `apply` | Manual dispatch with `apply: true` (`production` env)       | `alchemy deploy --yes`          |
 | `deploy-stable.yml`   | Release (`production` env)                                  | `alchemy deploy`, then wrangler |
-| `nightly.yml`         | Nightly schedule (`nightly` env)                            | wrangler only, never Alchemy    |
 
 Production infrastructure is applied only from a release tag or a manual
 `infra.yml` apply; both run in the shared `alchemy-prod` concurrency group, so
@@ -90,8 +89,8 @@ wrangler file. `alchemy plan` needs a token.
    zone `krmznkr.com` (custom domains), Zone Read, Zone Settings Edit, Bot
    Management Edit and Secrets Store Edit (the state store).
    `bun run --cwd infra alchemy cloudflare token` can create one
-   interactively. Store it as an **environment secret** on the `production` and
-   `nightly` GitHub environments and remove the repository-level secret, so only
+   interactively. Store it as an **environment secret** on the `production`
+   GitHub environment and remove the repository-level secret, so only
    deploy jobs can read it.
 2. **Create the least-privilege `CLOUDFLARE_PREVIEW_TOKEN`** repository secret
    for the plans on PRs: Workers Scripts Edit, Account Settings Read, Zone

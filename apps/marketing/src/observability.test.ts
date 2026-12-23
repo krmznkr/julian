@@ -10,15 +10,15 @@ afterEach(() => {
 });
 
 it("passes the deployed channel, commit and actual origin to the shared production gate", async () => {
-  vi.stubGlobal("window", { location: { origin: "https://julian-nightly.krmznkr.com" } });
-  vi.stubGlobal("__APP_CHANNEL__", "nightly");
+  vi.stubGlobal("window", { location: { origin: "http://127.0.0.1:8787" } });
+  vi.stubGlobal("__APP_CHANNEL__", "dev");
   vi.stubGlobal("__APP_COMMIT__", "abc1234");
   vi.stubEnv("PROD", true);
   await import("./observability");
   expect(startObservability).toHaveBeenCalledExactlyOnceWith({
     production: true,
-    channel: "nightly",
+    channel: "dev",
     release: "abc1234",
-    origin: "https://julian-nightly.krmznkr.com",
+    origin: "http://127.0.0.1:8787",
   });
 });
