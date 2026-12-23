@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/krmznkr/julian/compare/v0.15.0...v0.16.0) (2026-12-23)
+
+
+### Features
+
+* **web:** replace the sidebar with a calendars panel and rework the shortcuts ([#169](https://github.com/krmznkr/julian/issues/169)) ([390041e](https://github.com/krmznkr/julian/commit/390041ee719f3de2e90557d7918ebfc98196c5c0))
+* **web:** select several days and create an event over them ([#170](https://github.com/krmznkr/julian/issues/170)) ([faeca06](https://github.com/krmznkr/julian/commit/faeca06512f57bb7188b48d408855ad93ad31428))
+
 ## [0.15.0](https://github.com/krmznkr/julian/compare/v0.14.0...v0.15.0) (2026-12-23)
 
 
