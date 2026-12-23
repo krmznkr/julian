@@ -1,7 +1,8 @@
 # Julian
 
 Julian shows a Google Calendar year on one screen: twelve month rows (columns on
-phones and in print), events laid out in lanes, Google Tasks on their due dates. It is keyboard-first, works
+phones and in print), events laid out in lanes, Google Tasks on their due dates.
+Scrolling runs on into earlier and later years. It is keyboard-first, works
 on phones, and prints the year on one landscape page.
 
 These are defaults, not laws. The maintainer's instructions in a task win.
@@ -118,7 +119,7 @@ Say which checks you ran and which you left to CI.
 - **Effect for I/O and concurrency.** Services are `Context.Service`s with live
   and test layers; failures are tagged errors. Commands run as scoped fibers.
   `LoadYear` runs in `switch` mode: a newer load interrupts the one in
-  flight, and load IDs and years still reject stale completions.
+  flight, and load IDs still reject stale completions.
 - **Functional core.** oxlint enforces `functional/no-let`,
   `no-loop-statements`, `no-classes` and `immutable-data` in source files.
   Classes are allowed only where Effect requires them (tagged errors and

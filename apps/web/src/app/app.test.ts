@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { columnOf } from "@julian/domain";
 import { buildDemoYear } from "@/demo/demo-data";
 import { init, update, type AppCommand, type Result } from "./app";
 import { LoadYear } from "./commands";
-import { Message, eventKey, initialModel, type Model } from "./model";
+import { Message, eventKey, initialModel, isLoading, type Model } from "./model";
 import { MainContent } from "./refs";
 
 const demo = buildDemoYear(2026, new Date(2026, 2, 10));
@@ -14,7 +15,7 @@ const seed: Model = {
   today: "2026-03-10",
   date: "2026-03-10",
   yearInput: "2026",
-  loading: false,
+  loadedYears: [2026, 2025, 2027],
   hydrated: true,
   loadId: 1,
   selectedCalendarIds: demo.calendars.map((calendar) => calendar.id),
@@ -40,6 +41,21 @@ const key = (
   );
 const args = (command: AppCommand | undefined) =>
   command && "args" in command ? (command.args as Readonly<Record<string, unknown>>) : undefined;
+const loads = (result: Result) =>
+  (result.commands ?? [])
+    .filter((command) => "name" in command && command.name === "julian/LoadYear")
+    .map(args);
+const scroll = (model: Model, first: number, last: number) =>
+  update(model, Message.ScrolledGrid({ first, last }));
+const loaded = (year: number, events: Model["events"] = [], id = 1) =>
+  Message.SucceededLoad({
+    id,
+    year,
+    events,
+    calendars: demo.calendars,
+    selectedCalendarIds: seed.selectedCalendarIds,
+    failures: [],
+  });
 const names = (result: Result) =>
   result.commands?.map((command) => ("name" in command ? command.name : "interrupt"));
 const firstArgs = (result: Result) => args(result.commands?.[0]);
@@ -134,7 +150,7 @@ describe("application lifecycle", () => {
     expect(boot.model).toMatchObject({
       page: "demo",
       date: "2026-03-10",
-      loading: true,
+      loadingYear: 2026,
       loadId: 1,
     });
     expect(names(boot)).toContain("julian/LoadYear");
@@ -154,15 +170,15 @@ describe("application lifecycle", () => {
   });
   it("ignores stale loads and exposes partial-source failures", () => {
     const loading = action(seed, "refresh").model;
-    const loaded = Message.SucceededLoad({
+    const answer = Message.SucceededLoad({
       id: loading.loadId,
       year: 2026,
       ...demo,
       selectedCalendarIds: seed.selectedCalendarIds,
       failures: [{ source: "Tasks", message: "Offline" }],
     });
-    expect(update(seed, loaded).model).toBe(seed);
-    const success = update(loading, loaded).model;
+    expect(update(seed, answer).model).toBe(seed);
+    const success = update(loading, answer).model;
     expect(success.failures).toHaveLength(1);
     expect(success.status).toContain("Some calendars");
     expect(
@@ -171,7 +187,7 @@ describe("application lifecycle", () => {
     expect(
       update(loading, Message.FailedLoad({ id: loading.loadId, year: 2026, error: "Offline" }))
         .model.error,
-    ).toBe("Offline");
+    ).toBe("Could not load 2026: Offline");
   });
   it("supersedes a load in flight with a newer one", () => {
     // Switch mode: the runtime interrupts the earlier run when a newer one starts.
@@ -183,70 +199,99 @@ describe("application lifecycle", () => {
     expect(firstArgs(second)).toMatchObject({ id: second.model.loadId });
     expect(second.model.loadId).toBe(firstLoad.model.loadId + 1);
   });
-  it("loads more months as scrolling reaches the last loaded column", () => {
-    // Not yet near the end: nothing to load.
-    expect(names(update(seed, Message.ScrolledGrid({ first: 4, last: 9 })))).toBeUndefined();
-    const reached = update(seed, Message.ScrolledGrid({ first: 10, last: 14 }));
-    expect(reached.model.extending).toBe("loading");
-    expect(names(reached)).toEqual(["julian/ExtendYear"]);
-    expect(firstArgs(reached)).toEqual({ year: 2026, id: 1, demo: true, from: 15, to: 21 });
-    // One span at a time.
-    expect(
-      names(update(reached.model, Message.ScrolledGrid({ first: 11, last: 16 }))),
-    ).toBeUndefined();
-
-    const known = seed.events[0]!;
-    const later = { ...known, id: "later", start: "2027-06-02", end: "2027-06-03" };
-    const extended = update(
-      { ...reached.model, lastMonth: 16 },
-      Message.SucceededExtend({
-        id: 1,
-        year: 2026,
-        from: 15,
-        to: 21,
-        events: [known, later],
-        failures: [{ source: "tasks", message: "Offline" }],
-      }),
+  it("loads the years around the one on screen, nearest first and one at a time", () => {
+    const booted = update(initialModel(), Message.Booted(bootInfo));
+    expect(loads(booted)).toEqual([expect.objectContaining({ year: 2026, fresh: true, delay: 0 })]);
+    const first = update(booted.model, loaded(2026, seed.events));
+    expect(first.model).toMatchObject({ hydrated: true, loadedYears: [2026], loadingYear: 2027 });
+    expect(names(first)).toEqual(["RevealDate", "julian/LoadYear"]);
+    expect(loads(first)).toEqual([expect.objectContaining({ year: 2027, fresh: false })]);
+    const second = update(first.model, loaded(2027));
+    expect(loads(second)).toEqual([expect.objectContaining({ year: 2025 })]);
+    // Loading ahead never scrolls the grid.
+    expect(names(second)).toEqual(["julian/LoadYear"]);
+    const third = update(second.model, loaded(2025));
+    expect(third.model).toMatchObject({ loadedYears: [2026, 2027, 2025], loadingYear: null });
+    expect(names(third)).toEqual([]);
+  });
+  it("follows scrolling into earlier and later years", () => {
+    const back = scroll(seed, columnOf(2024, 6), columnOf(2025, 5));
+    expect(back.model).toMatchObject({ year: 2024, yearInput: "2024", date: seed.date });
+    expect(names(back)).toEqual(["julian/LoadYear", "SettleScroll"]);
+    // It waits, so a year a fast scroll only passes is never asked for.
+    expect(loads(back)[0]).toMatchObject({ year: 2024, delay: 150 });
+    // A row further the same year is still wanted, so its load carries on.
+    const further = scroll(back.model, columnOf(2024, 5), columnOf(2025, 4));
+    expect(names(further)).toEqual(["SettleScroll"]);
+    // Far past it, the new year takes over.
+    const past = scroll(further.model, columnOf(2010, 0), columnOf(2010, 11));
+    expect(loads(past)[0]).toMatchObject({ year: 2010 });
+    // The superseded year's answer is still good when it arrives anyway.
+    const late = update(past.model, loaded(2024, [], 1)).model;
+    expect(late).toMatchObject({ loadedYears: [2026, 2025, 2027, 2024], loadingYear: 2010 });
+    expect(scroll(seed, columnOf(2027, 0), columnOf(2027, 11)).model.year).toBe(2027);
+  });
+  it("moves the active day and the link along once scrolling leaves them behind", () => {
+    const scrolled = scroll(seed, columnOf(2030, 6), columnOf(2031, 5)).model;
+    const settled = update(scrolled, Message.SettledScroll());
+    expect(settled.model.date).toBe("2031-03-10");
+    expect(settled.commands?.map(args)).toEqual([
+      { href: "/demo/2031?month=3&day=10&details=false", replace: true },
+    ]);
+    // The link comes back as a route that is already on screen, so nothing scrolls.
+    const echoed = update(
+      settled.model,
+      Message.ChangedUrl({ href: "/demo/2031?month=3&day=10&details=false" }),
     );
-    expect(extended.model.columns).toBe(21);
-    expect(extended.model.events.filter((event) => event.id === known.id)).toHaveLength(1);
-    expect(extended.model.events).toContainEqual(later);
-    expect(extended.model.failures).toEqual([{ source: "tasks", message: "Offline" }]);
-    // Still idle and short of the new end: no chained load.
-    expect(extended.model.extending).toBe("idle");
-    expect(names(extended)).toBeUndefined();
+    expect(names(echoed)).not.toContain("RevealDate");
+    // Three columns do not include March: the middle one takes over.
+    const phone = scroll({ ...seed, width: 390 }, columnOf(2027, 7), columnOf(2027, 9)).model;
+    expect(update(phone, Message.SettledScroll()).model.date).toBe("2027-09-10");
+    // The active day stays while it is on screen, or while its details are open.
+    expect(update(seed, Message.SettledScroll()).model).toBe(seed);
+    const open = { ...scrolled, details: true };
+    expect(update(open, Message.SettledScroll()).model).toBe(open);
   });
-  it("drops stale spans and stops retrying a failed one until the next load", () => {
-    const reached = update(seed, Message.ScrolledGrid({ first: 10, last: 14 })).model;
-    const span = { id: 1, year: 2026, from: 15, to: 21, events: [], failures: [] };
-    expect(update(reached, Message.SucceededExtend({ ...span, id: 0 })).model).toBe(reached);
-    expect(update(reached, Message.SucceededExtend({ ...span, year: 2027 })).model).toBe(reached);
-    expect(update(reached, Message.SucceededExtend({ ...span, from: 12 })).model).toBe(reached);
-    const failed = update(
-      reached,
-      Message.FailedExtend({ id: 1, year: 2026, from: 15, error: "Offline" }),
-    ).model;
-    expect(failed.extending).toBe("failed");
-    expect(failed.error).toContain("Offline");
-    expect(names(update(failed, Message.ScrolledGrid({ first: 11, last: 15 })))).toBeUndefined();
-    // A refresh reloads every column scrolled through and may extend again.
-    const refreshed = action({ ...failed, columns: 21 }, "refresh");
-    expect(refreshed.model.extending).toBe("idle");
-    expect(firstArgs(refreshed)).toMatchObject({ year: 2026, columns: 21 });
+  it("stops loading at the ends of the calendar", () => {
+    const end = { ...seed, loadedYears: [2100, 2099] };
+    expect(names(scroll(end, columnOf(2100, 0), columnOf(2100, 11)))).toEqual(["SettleScroll"]);
+    const start = { ...seed, loadedYears: [1970, 1971] };
+    expect(names(scroll(start, columnOf(1970, 0), columnOf(1970, 11)))).toEqual(["SettleScroll"]);
+    const last = { ...seed, year: 2100, date: "2100-03-10" };
+    expect(action(last, "next-year").model).toEqual(last);
   });
-  it("starts a new year from its own months", () => {
-    const moved = update({ ...seed, columns: 33 }, Message.ClickedDate({ date: "2028-02-01" }));
-    expect(moved.model.year).toBe(2028);
-    expect(moved.model.columns).toBe(15);
+  it("shares events between years without copies, and lets a refresh replace them", () => {
+    const known = seed.events[0]!;
+    const overNewYear = { ...known, id: "cabin", start: "2026-12-30", end: "2027-01-03" };
+    const gone = { ...known, id: "gone", start: "2026-05-01", end: "2026-05-02" };
+    const model = {
+      ...seed,
+      events: [overNewYear, gone],
+      loadedYears: [2026],
+      loadingYear: 2027,
+    };
+    const next = update(model, loaded(2027, [{ ...overNewYear, title: "Old copy" }])).model;
+    expect(next.events).toEqual([overNewYear, gone]);
+    const refreshing = action(next, "refresh");
+    expect(refreshing.model.events).toBe(next.events);
+    expect(loads(refreshing)[0]).toMatchObject({ year: 2026, fresh: true });
+    const renamed = { ...overNewYear, title: "Renamed" };
+    const refreshed = update(refreshing.model, loaded(2026, [renamed], 2)).model;
+    expect(refreshed.events).toEqual([renamed]);
+  });
+  it("keeps a failed year off until the next refresh, and fails quietly off screen", () => {
+    const away = scroll(seed, columnOf(2030, 0), columnOf(2030, 11)).model;
+    const failed = update(away, Message.FailedLoad({ id: 1, year: 2030, error: "Offline" })).model;
+    expect(failed).toMatchObject({ failedYears: [2030], error: "Could not load 2030: Offline" });
+    expect(isLoading(failed)).toBe(false);
+    expect(loads(scroll(failed, columnOf(2030, 1), columnOf(2031, 0)))[0]).toMatchObject({
+      year: 2031,
+    });
+    expect(loads(action(failed, "refresh"))[0]).toMatchObject({ year: 2030 });
+    const ahead = { ...seed, loadedYears: [2026], loadingYear: 2027 };
     expect(
-      args(
-        moved.commands?.find((command) => "name" in command && command.name === "julian/LoadYear"),
-      ),
-    ).toMatchObject({ columns: 15 });
-  });
-  it("stops adding months after the last calendar year", () => {
-    const last = { ...seed, year: 2100, date: "2100-12-01", columns: 12 };
-    expect(names(update(last, Message.ScrolledGrid({ first: 9, last: 14 })))).toBeUndefined();
+      update(ahead, Message.FailedLoad({ id: 1, year: 2027, error: "Offline" })).model,
+    ).toMatchObject({ failedYears: [], loadingYear: null, error: null });
   });
   it("follows copied URLs and browser back/forward", () => {
     const changed = update(
@@ -257,7 +302,8 @@ describe("application lifecycle", () => {
       year: 2027,
       date: "2027-02-28",
       details: true,
-      loading: true,
+      firstMonth: columnOf(2027, 0),
+      lastMonth: columnOf(2027, 11),
     });
     expect(
       update(changed, Message.ChangedUrl({ href: "/demo/2026?month=3&day=10" })).model.date,
@@ -302,33 +348,51 @@ describe("keyboard and dialog behavior", () => {
   ] as const)("moves with %s %o where months are rows", (value, modifiers, date) =>
     expect(key(seed, value, modifiers).model.date).toBe(date),
   );
-  it("mounts the whole year as rows, and keeps rows already scrolled to", () => {
-    expect(key(seed, "ArrowDown").model).toMatchObject({ firstMonth: 0, lastMonth: 11 });
-    expect(key({ ...seed, lastMonth: 16 }, "ArrowDown").model.lastMonth).toBe(16);
-    expect(key({ ...seed, lastMonth: 16 }, "PageDown", { shift: true }).model.lastMonth).toBe(11);
+  it("stays put for a nearby row, and shows a far day's whole year", () => {
+    const near = key({ ...seed, date: "2026-12-10" }, "ArrowDown");
+    expect(near.model).toMatchObject({ date: "2027-01-10", year: 2026 });
+    expect(near.model.firstMonth).toBe(seed.firstMonth);
+    expect(near.commands?.map(args)).toContainEqual(
+      expect.objectContaining({ date: "2027-01-10", wholeYear: false }),
+    );
+    const far = action(scroll(seed, columnOf(2031, 3), columnOf(2032, 2)).model, "today");
+    expect(far.model).toMatchObject({ year: 2026, firstMonth: columnOf(2026, 0) });
+    expect(far.commands?.map(args)).toContainEqual(
+      expect.objectContaining({ date: "2026-03-10", wholeYear: true }),
+    );
+  });
+  it("steps years from the one scrolled to", () => {
+    const scrolled = scroll(seed, columnOf(2030, 0), columnOf(2030, 11)).model;
+    expect(action(scrolled, "next-year").model.date).toBe("2031-03-10");
+    // Leaving the year field untouched does not jump back to January.
+    expect(update(scrolled, Message.SubmittedYear()).commands).toBeUndefined();
+    expect(names(key(scrolled, "Escape"))).not.toContain("RevealDate");
   });
   it("brings the active day back when the window swaps rows and columns", () => {
     const narrow = update(seed, Message.ChangedViewport({ width: 900 }));
-    expect(narrow.model).toMatchObject({ width: 900, firstMonth: 0, lastMonth: 5 });
+    expect(narrow.model).toMatchObject({
+      width: 900,
+      firstMonth: columnOf(2026, 0),
+      lastMonth: columnOf(2026, 4),
+    });
     expect(names(narrow)).toEqual(["RevealDate"]);
-    expect(names(update(seed, Message.ChangedViewport({ width: 1300 })))).toBeUndefined();
+    expect(names(update(seed, Message.ChangedViewport({ width: 1300 })))).toEqual([]);
     expect(names(update(seed, Message.ChangedPrint({ printing: true })))).toBeUndefined();
     expect(
       names(update({ ...seed, printing: true }, Message.ChangedPrint({ printing: false }))),
     ).toEqual(["RevealDate"]);
   });
-  it("steps from December into the next year's January, which the grid previews", () => {
-    const december = { ...columns, date: "2026-12-31", firstMonth: 8, lastMonth: 14 };
+  it("steps from December into the next year's January", () => {
+    const december = { ...columns, date: "2026-12-31" };
     const next = key(december, "ArrowRight");
     expect(next.model.date).toBe("2027-01-31");
     expect(next.model.year).toBe(2027);
-    expect(next.model.loading).toBe(true);
     expect(key({ ...columns, date: "2026-01-31" }, "ArrowLeft").model.date).toBe("2025-12-31");
     expect(key({ ...columns, date: "2026-11-30" }, "ArrowRight", { shift: true }).model.date).toBe(
       "2027-02-28",
     );
   });
-  it("opens an event from the preview months in its own year", () => {
+  it("opens an event from another year, or on the first month in view", () => {
     const preview = {
       ...seed.events[0]!,
       id: "preview",
@@ -341,6 +405,12 @@ describe("keyboard and dialog behavior", () => {
     );
     expect(result.model.date).toBe("2027-02-03");
     expect(result.model.selectedKey).toBe(eventKey(preview));
+    const long = { ...preview, id: "long", start: "2025-11-03", end: "2026-04-04" };
+    const clipped = update(
+      { ...seed, events: [long] },
+      Message.ClickedEvent({ key: eventKey(long) }),
+    );
+    expect(clipped.model).toMatchObject({ date: "2026-01-01", selectedKey: eventKey(long) });
   });
   it("supports modifier navigation and day/month typeahead", () => {
     expect(key(columns, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
@@ -396,15 +466,11 @@ describe("writes and optimistic moves", () => {
     expect(submitting.model.busy).toBe(true);
     expect(names(submitting)).toEqual(["julian/MutateEvent"]);
     expect(action(submitting.model, "close-dialog").model).toEqual(submitting.model);
-    const failed = update(
-      submitting.model,
-      Message.FailedMutation({ year: 2026, error: "Offline" }),
-    ).model;
+    const failed = update(submitting.model, Message.FailedMutation({ error: "Offline" })).model;
     expect(failed).toMatchObject({ busy: false, dialogError: "Offline", titleInput: "Dinner" });
     const created = update(
       failed,
       Message.SucceededMutation({
-        year: 2026,
         operation: "create",
         event: { ...event, id: "new", title: "Dinner" },
         key: null,
@@ -415,7 +481,6 @@ describe("writes and optimistic moves", () => {
     const edited = update(
       created,
       Message.SucceededMutation({
-        year: 2026,
         operation: "edit",
         event,
         key: null,
@@ -425,7 +490,7 @@ describe("writes and optimistic moves", () => {
     expect(edited.events.find((item) => eventKey(item) === eventKey(event))?.title).toBe("Renamed");
     const deleted = update(
       edited,
-      Message.SucceededMutation({ year: 2026, operation: "delete", event, key: null, title: "" }),
+      Message.SucceededMutation({ operation: "delete", event, key: null, title: "" }),
     ).model;
     expect(deleted.events.some((item) => eventKey(item) === eventKey(event))).toBe(false);
   });
@@ -459,26 +524,31 @@ describe("writes and optimistic moves", () => {
     expect(failed.error).toContain("Original dates restored");
     expect(failed.pending).toEqual([]);
   });
-  it("does not apply an old year's write result to a new year", () => {
+  it("applies a write's result wherever the visitor has gone since", () => {
     const moving = action(
       { ...action(selected, "move").model, moveDate: "2026-11-10" },
       "submit",
     ).model;
     const next = action(moving, "next-year").model;
-    expect(update(next, Message.FailedMove({ id: 0, error: "Late" })).model.events).toEqual(
-      next.events,
+    const failed = update(next, Message.FailedMove({ id: 0, error: "Late" })).model;
+    expect(failed.events.find((item) => eventKey(item) === eventKey(event))?.start).toBe(
+      event.start,
     );
-    expect(
-      update(
-        next,
-        Message.SucceededMutation({
-          year: 2026,
-          operation: "create",
-          event,
-          key: null,
-          title: "Old",
-        }),
-      ).model,
-    ).toBe(next);
+    // The dialog closed on the way: no other dialog closes for it, and an error still shows.
+    const helping = { ...next, dialog: "help" as const };
+    const created = update(
+      helping,
+      Message.SucceededMutation({
+        operation: "create",
+        event: { ...event, id: "late" },
+        key: null,
+        title: "Late",
+      }),
+    ).model;
+    expect(created.dialog).toBe("help");
+    expect(created.events.some((item) => item.id === "late")).toBe(true);
+    expect(update(helping, Message.FailedMutation({ error: "Offline" })).model.error).toBe(
+      "Offline",
+    );
   });
 });

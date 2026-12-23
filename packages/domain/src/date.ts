@@ -79,43 +79,36 @@ export function startOfNextYear(year: number) {
   return new Date(year + 1, 0, 1, 0, 0, 0, 0);
 }
 
-/** Months of the following year the year grid shows after December before scrolling. */
-export const NEXT_YEAR_PREVIEW_MONTHS = 3;
-
-/** Month columns a year view loads first: its twelve months, then the preview months. */
-export const INITIAL_YEAR_VIEW_COLUMNS = 12 + NEXT_YEAR_PREVIEW_MONTHS;
-
-/** Month columns the year grid adds each time scrolling reaches its end. */
-export const YEAR_VIEW_EXTEND_COLUMNS = 6;
-
-/** The last year the calendar navigates to; the grid stops adding months after it. */
+/** The first and last years the calendar shows. */
+export const FIRST_CALENDAR_YEAR = 1970;
 export const LAST_CALENDAR_YEAR = 2100;
 
 /**
- * A run of month columns in a year view, counted from January of its year:
- * column 12 is the following January. `to` is exclusive.
+ * Months in the grid, from January of the first calendar year to December of
+ * the last. A column is a month's position among them. Columns never move, so
+ * scrolling into earlier or later years never shifts what is on screen.
  */
-export type ColumnSpan = { readonly from: number; readonly to: number };
+export const CALENDAR_COLUMNS = (LAST_CALENDAR_YEAR - FIRST_CALENDAR_YEAR + 1) * 12;
 
-/** Midnight on the first day of a year view's column. */
-export function startOfColumn(year: number, column: number) {
-  return new Date(year, column, 1, 0, 0, 0, 0);
+/** The column of a zero-based month. */
+export function columnOf(year: number, month: number) {
+  return (year - FIRST_CALENDAR_YEAR) * 12 + month;
 }
 
-/** The calendar year and month a year view's column shows. */
-export function columnMonth(year: number, column: number) {
-  return { year: year + Math.floor(column / 12), month: ((column % 12) + 12) % 12 };
+/** The calendar year and zero-based month a column shows. */
+export function columnMonth(column: number) {
+  return { year: FIRST_CALENDAR_YEAR + Math.floor(column / 12), month: ((column % 12) + 12) % 12 };
 }
 
-/** How many columns a year view can hold before passing `LAST_CALENDAR_YEAR`. */
-export function maxYearViewColumns(year: number) {
-  return Math.max(12, (LAST_CALENDAR_YEAR + 1 - year) * 12);
-}
-
-/** Whether an event occupies any part of the calendar year. */
-export function overlapsYear(event: Pick<CalendarEvent, "start" | "end" | "allDay">, year: number) {
+/** The calendar years an event occupies any part of, or null when its dates are invalid. */
+export function eventYears(event: Pick<CalendarEvent, "start" | "end" | "allDay">) {
   const bounds = getEventBounds(event);
-  return bounds !== null && bounds.start < startOfNextYear(year) && bounds.end > startOfYear(year);
+  return (
+    bounds && {
+      first: bounds.start.getFullYear(),
+      last: bounds.lastOccupiedDate.getFullYear(),
+    }
+  );
 }
 
 /** Move an all-day span without turning DST transitions into shorter days. */

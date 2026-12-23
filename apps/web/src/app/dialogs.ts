@@ -270,7 +270,7 @@ export const dayDetails = (model: Model, h: Builder) => {
     ? panel.style({ position: "fixed", left: "0", top: "0", visibility: "hidden" }).onMount(
         AnchorDayPanel({
           cellId: cellDomId(
-            model.year,
+            Number(model.date.slice(0, 4)),
             Number(model.date.slice(5, 7)) - 1,
             Number(model.date.slice(8, 10)),
           ),
@@ -313,7 +313,7 @@ const eventForm = (model: Model, h: Builder) => {
     ? (getDefaultWritableCalendar(model.calendars)?.summary ?? null)
     : (target?.calendarSummary ?? null);
   const dateText = create
-    ? `${dateLabel(model.date)}, ${model.year}`
+    ? `${dateLabel(model.date)}, ${model.date.slice(0, 4)}`
     : target
       ? formatDateRange(target)
       : "";

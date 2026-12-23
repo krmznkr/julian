@@ -11,12 +11,12 @@ import {
   startOfNextYear,
   moveAllDayDates,
   navigateYearDate,
+  CALENDAR_COLUMNS,
   columnMonth,
-  INITIAL_YEAR_VIEW_COLUMNS,
-  maxYearViewColumns,
-  startOfColumn,
-  overlapsYear,
-  NEXT_YEAR_PREVIEW_MONTHS,
+  columnOf,
+  eventYears,
+  FIRST_CALENDAR_YEAR,
+  LAST_CALENDAR_YEAR,
 } from "./index";
 
 describe("year navigation", () => {
@@ -217,33 +217,19 @@ describe("startOfNextYear", () => {
   });
 });
 
-describe("year view range", () => {
-  it("starts with the year and the next year's preview months", () => {
-    expect(INITIAL_YEAR_VIEW_COLUMNS).toBe(12 + NEXT_YEAR_PREVIEW_MONTHS);
-    expect(startOfColumn(2026, INITIAL_YEAR_VIEW_COLUMNS)).toEqual(
-      new Date(2027, NEXT_YEAR_PREVIEW_MONTHS, 1),
-    );
+describe("calendar columns", () => {
+  it("number every month from the first calendar year to the last", () => {
+    expect(columnOf(FIRST_CALENDAR_YEAR, 0)).toBe(0);
+    expect(columnOf(LAST_CALENDAR_YEAR, 11)).toBe(CALENDAR_COLUMNS - 1);
+    expect(columnMonth(columnOf(2026, 0))).toEqual({ year: 2026, month: 0 });
+    expect(columnMonth(columnOf(2026, 11) + 1)).toEqual({ year: 2027, month: 0 });
+    expect(columnMonth(columnOf(2026, 0) - 1)).toEqual({ year: 2025, month: 11 });
   });
 
-  it("maps columns past December onto the following years", () => {
-    expect(columnMonth(2026, 0)).toEqual({ year: 2026, month: 0 });
-    expect(columnMonth(2026, 11)).toEqual({ year: 2026, month: 11 });
-    expect(columnMonth(2026, 12)).toEqual({ year: 2027, month: 0 });
-    expect(columnMonth(2026, 29)).toEqual({ year: 2028, month: 5 });
-    expect(startOfColumn(2026, 29)).toEqual(new Date(2028, 5, 1));
-  });
-
-  it("stops adding columns after the last calendar year", () => {
-    expect(maxYearViewColumns(2099)).toBe(24);
-    expect(maxYearViewColumns(2100)).toBe(12);
-    expect(maxYearViewColumns(2026)).toBe(75 * 12);
-  });
-
-  it("knows whether an event touches a calendar year", () => {
+  it("knows the calendar years an event touches", () => {
     const event = (start: string, end: string) => ({ start, end, allDay: true });
-    expect(overlapsYear(event("2026-12-31", "2027-01-02"), 2026)).toBe(true);
-    expect(overlapsYear(event("2026-12-31", "2027-01-02"), 2027)).toBe(true);
-    expect(overlapsYear(event("2027-01-05", "2027-01-06"), 2026)).toBe(false);
-    expect(overlapsYear(event("2025-12-30", "2026-01-01"), 2026)).toBe(false);
+    expect(eventYears(event("2026-12-31", "2027-01-02"))).toEqual({ first: 2026, last: 2027 });
+    expect(eventYears(event("2025-12-30", "2026-01-01"))).toEqual({ first: 2025, last: 2025 });
+    expect(eventYears(event("2026-02-02", "2026-02-02"))).toBeNull();
   });
 });

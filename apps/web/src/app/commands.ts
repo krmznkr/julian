@@ -51,20 +51,23 @@ export class LoadYear extends Command.Service<LoadYear>()("julian/LoadYear", {
     id: Schema.Number,
     demo: Schema.Boolean,
     reset: Schema.Boolean,
-    columns: Schema.Number,
+    fresh: Schema.Boolean,
+    // Milliseconds to wait first, so years a fast scroll only passes are never asked for.
+    delay: Schema.Number,
   },
   success: Message,
-  // A newer load interrupts the one in flight, so a superseded year stops
-  // calling Google. The id check in update still drops a late result.
+  // Years load one at a time, nearest first. A newer load interrupts the one in
+  // flight, so a year scrolled away from stops calling Google.
   mode: "switch",
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const ports = yield* CalendarPorts;
-      return ({ year, id, demo, reset, columns }) =>
+      return ({ year, id, demo, reset, fresh, delay }) =>
         Effect.gen(function* () {
+          if (delay > 0) yield* Effect.sleep(delay);
           if (reset && demo) yield* ports.resetDemo;
-          const result = yield* ports.source(demo).load(year, { from: 0, to: columns });
+          const result = yield* ports.source(demo).load(year, fresh);
           return Message.SucceededLoad({ ...result, year, id });
         }).pipe(
           Effect.catch((error) =>
@@ -76,41 +79,8 @@ export class LoadYear extends Command.Service<LoadYear>()("julian/LoadYear", {
 }
 
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
-export class ExtendYear extends Command.Service<ExtendYear>()("julian/ExtendYear", {
-  args: {
-    year: Schema.Number,
-    id: Schema.Number,
-    demo: Schema.Boolean,
-    from: Schema.Number,
-    to: Schema.Number,
-  },
-  success: Message,
-  // Only the latest span matters; update also drops one from a superseded load.
-  mode: "switch",
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const ports = yield* CalendarPorts;
-      return ({ year, id, demo, from, to }) =>
-        ports
-          .source(demo)
-          .load(year, { from, to })
-          .pipe(
-            Effect.map(({ events, failures }) =>
-              Message.SucceededExtend({ year, id, from, to, events, failures }),
-            ),
-            Effect.catch((error) =>
-              Effect.succeed(Message.FailedExtend({ year, id, from, error: error.message })),
-            ),
-          );
-    }),
-  );
-}
-
-// oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEvent", {
   args: {
-    year: Schema.Number,
     demo: Schema.Boolean,
     operation: Schema.Literals(["create", "edit", "delete"]),
     event: Schema.NullOr(Event),
@@ -123,7 +93,7 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const ports = yield* CalendarPorts;
-      return ({ year, demo, operation, event, calendar, title, date }) =>
+      return ({ demo, operation, event, calendar, title, date }) =>
         Effect.gen(function* () {
           const api = ports.api(demo);
           if (operation === "create") {
@@ -132,17 +102,15 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
                 new CalendarFailure({ message: "Connect a writable calendar to create events." }),
               );
             const created = yield* api.createEvent(calendar, { title, date });
-            return Message.SucceededMutation({ year, operation, event: created, key: null, title });
+            return Message.SucceededMutation({ operation, event: created, key: null, title });
           }
           if (!event)
             return yield* Effect.fail(new CalendarFailure({ message: "Choose an event first." }));
           if (operation === "edit") yield* api.updateEvent(event.calendarId, event.id, { title });
           else yield* api.deleteEvent(event.calendarId, event.id);
-          return Message.SucceededMutation({ year, operation, event, key: null, title });
+          return Message.SucceededMutation({ operation, event, key: null, title });
         }).pipe(
-          Effect.catch((error) =>
-            Effect.succeed(Message.FailedMutation({ year, error: error.message })),
-          ),
+          Effect.catch((error) => Effect.succeed(Message.FailedMutation({ error: error.message }))),
         );
     }),
   );
@@ -264,7 +232,6 @@ export const commandLayers = [
   Navigate.layer,
   LeavePage.layer,
   LoadYear.layer,
-  ExtendYear.layer,
   MutateEvent.layer,
   MoveEvent.layer,
   PersistSelection.layer,
@@ -278,10 +245,14 @@ export const commandLayers = [
 export const focusRef = (ref: FocusTarget, preventScroll = false) =>
   HtmlCommand.Focus.make({ ref, options: { preventScroll } }).pipe(Command.asNoop);
 
+/**
+ * Scrolls a day into view. Rows move no further than they must, unless
+ * `wholeYear` puts the day's January at the top. A column is centered.
+ */
 export const RevealDate = Command.make(
   "RevealDate",
-  { args: { date: Schema.String, focus: Schema.Boolean } },
-  ({ date, focus }) =>
+  { args: { date: Schema.String, focus: Schema.Boolean, wholeYear: Schema.Boolean } },
+  ({ date, focus, wholeYear }) =>
     Effect.gen(function* () {
       const refs = yield* Renderer.Refs;
       const found = yield* refs.lookup(YearApplication);
@@ -297,13 +268,23 @@ export const RevealDate = Command.make(
       const header = root.querySelector<HTMLElement>("[data-year-grid-header]");
       if (!cell || !column || !header) return Component.noop;
       const area = root.getBoundingClientRect();
+      const rows = root.matches("[data-layout='rows']");
+      // The rows are all as high as each other, so January's place follows from any of them.
+      if (rows && wholeYear) {
+        const row = column.getBoundingClientRect();
+        const above = (Number(date.slice(5, 7)) - 1) * row.height;
+        root.scrollTo({
+          top: root.scrollTop + row.top - above - header.getBoundingClientRect().bottom,
+          behavior: "instant",
+        });
+      }
       const box = cell.getBoundingClientRect();
       const columnBox = column.getBoundingClientRect();
       // A row only scrolls sideways when the day itself is out of view, clear of
       // the month names stuck to the left. A column is centered.
       const label = root.querySelector<HTMLElement>("[data-month-header]");
       const inset = area.left + (label?.offsetWidth ?? 0);
-      const left = root.matches("[data-layout='rows']")
+      const left = rows
         ? box.left < inset
           ? root.scrollLeft + box.left - inset
           : box.right > area.left + root.clientWidth
@@ -316,7 +297,7 @@ export const RevealDate = Command.make(
       const top =
         box.top < header.getBoundingClientRect().bottom
           ? root.scrollTop + box.top - header.getBoundingClientRect().bottom
-          : box.bottom > area.top + root.clientHeight
+          : box.bottom > area.top + root.clientHeight + 1
             ? root.scrollTop + box.bottom - area.top - root.clientHeight + 4
             : root.scrollTop;
       root.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: "instant" });
@@ -336,6 +317,10 @@ export const RevealDate = Command.make(
       }
       return Component.noop;
     }),
+);
+
+export const SettleScroll = Command.make("SettleScroll", { mode: "switch" }, () =>
+  Effect.sleep("200 millis").pipe(Effect.as(Message.SettledScroll())),
 );
 
 export const DigitTimeout = Command.make(

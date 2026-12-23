@@ -2,8 +2,12 @@
 import { describe, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Ref } from "effect";
+import { TestClock } from "effect/testing";
 import * as TestEnv from "@julian/google/testing";
-import { loadCalendarYear } from "@/lib/effect/calendar-year";
+import { loadCalendarSources, loadCalendarYear } from "@/lib/effect/calendar-year";
+
+const loadYear = (year: number) =>
+  Effect.flatMap(loadCalendarSources, (sources) => loadCalendarYear(year, sources));
 
 const validToken = TestEnv.validTokenStorage();
 
@@ -31,7 +35,7 @@ describe("loadCalendarYear", () => {
           TestEnv.jsonResponse({ error: "forbidden" }, 403),
         ],
       });
-      const data = yield* loadCalendarYear(2026).pipe(Effect.provide(env.layer));
+      const data = yield* loadYear(2026).pipe(Effect.provide(env.layer));
       expect(data.events.map((event) => event.title)).toEqual(["Pay rent"]);
       expect(data.failures).toEqual([
         { source: "task-list:bad", message: "Failed to fetch tasks from list bad" },
@@ -46,7 +50,7 @@ describe("loadCalendarYear", () => {
         responses: [
           () => {
             call += 1;
-            // 1: calendar list. 2/3: per-calendar events. 4+: tasks.
+            // 1: calendar list. 2: task lists. 3/4: per-calendar events.
             if (call === 1) {
               return TestEnv.jsonResponse({
                 items: [
@@ -55,7 +59,7 @@ describe("loadCalendarYear", () => {
                 ],
               });
             }
-            if (call === 2) {
+            if (call === 3) {
               return TestEnv.jsonResponse({
                 items: [
                   {
@@ -67,13 +71,13 @@ describe("loadCalendarYear", () => {
                 ],
               });
             }
-            if (call === 3) return TestEnv.jsonResponse({ error: "boom" }, 500);
+            if (call === 4) return TestEnv.jsonResponse({ error: "boom" }, 500);
             return TestEnv.jsonResponse({ items: [] });
           },
         ],
       });
 
-      const data = yield* loadCalendarYear(2026).pipe(Effect.provide(env.layer));
+      const data = yield* loadYear(2026).pipe(Effect.provide(env.layer));
 
       // The working calendar still renders...
       expect(data.events.length).toBeGreaterThanOrEqual(1);
@@ -82,57 +86,53 @@ describe("loadCalendarYear", () => {
       expect(data.calendars.map((calendar) => calendar.id)).toContain("good");
     }),
   );
-  it.effect("loads the next year's preview months along with the year", () =>
+  it.effect("fails the year when Google never answers, rather than showing it empty", () =>
+    Effect.gen(function* () {
+      const sources = { calendars: [{ id: "cal", summary: "Cal" }], tasks: [], failures: [] };
+      const offline = yield* withEnv({
+        storage: validToken,
+        responses: [
+          () => {
+            throw new TypeError("Failed to fetch");
+          },
+        ],
+      });
+      const load = loadCalendarYear(2026, sources);
+      const error = yield* Effect.flip(load.pipe(Effect.provide(offline.layer)));
+      expect(error.message).toBe("Failed to fetch events from calendar cal");
+      // A refusal is an answer: the year loads and names the calendar.
+      const refused = yield* withEnv({
+        storage: validToken,
+        responses: [() => TestEnv.jsonResponse({ error: "forbidden" }, 403)],
+      });
+      const data = yield* load.pipe(Effect.provide(refused.layer));
+      expect(data.failures).toMatchObject([{ source: "calendar:cal" }]);
+    }).pipe(TestClock.withLive),
+  );
+  it.effect("loads exactly the calendar year asked for", () =>
     Effect.gen(function* () {
       const env = yield* withEnv({
         storage: validToken,
         responses: [
           TestEnv.jsonResponse({ items: [{ id: "cal", summary: "Cal" }] }),
-          TestEnv.jsonResponse({ items: [] }),
           TestEnv.jsonResponse({ items: [{ id: "list", title: "List" }] }),
           TestEnv.jsonResponse({
             items: [
               { id: "t1", title: "Last year", due: "2025-12-31T00:00:00Z" },
-              { id: "t2", title: "This year", due: "2026-12-31T00:00:00Z" },
-              { id: "t3", title: "Preview", due: "2027-03-31T00:00:00Z" },
-              { id: "t4", title: "Too late", due: "2027-04-01T00:00:00Z" },
+              { id: "t2", title: "First day", due: "2026-01-01T00:00:00Z" },
+              { id: "t3", title: "Last day", due: "2026-12-31T00:00:00Z" },
+              { id: "t4", title: "Next year", due: "2027-01-01T00:00:00Z" },
             ],
           }),
-        ],
-      });
-      const data = yield* loadCalendarYear(2026).pipe(Effect.provide(env.layer));
-      expect(data.events.map((event) => event.title)).toEqual(["This year", "Preview"]);
-      const requests = yield* Ref.get(env.fetch.requests);
-      const events = new URL(requests.find((request) => request.url.includes("/events"))!.url);
-      expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 3, 1));
-    }),
-  );
-  it.effect("loads a later span of months when the grid scrolls on", () =>
-    Effect.gen(function* () {
-      const env = yield* withEnv({
-        storage: validToken,
-        responses: [
-          TestEnv.jsonResponse({ items: [{ id: "cal", summary: "Cal" }] }),
           TestEnv.jsonResponse({ items: [] }),
-          TestEnv.jsonResponse({ items: [{ id: "list", title: "List" }] }),
-          TestEnv.jsonResponse({
-            items: [
-              { id: "t1", title: "Preview", due: "2027-03-31T00:00:00Z" },
-              { id: "t2", title: "Spring", due: "2027-04-01T00:00:00Z" },
-              { id: "t3", title: "Summer", due: "2027-09-30T00:00:00Z" },
-              { id: "t4", title: "Autumn", due: "2027-10-01T00:00:00Z" },
-            ],
-          }),
         ],
       });
-      const data = yield* loadCalendarYear(2026, { from: 15, to: 21 }).pipe(
-        Effect.provide(env.layer),
-      );
-      expect(data.events.map((event) => event.title)).toEqual(["Spring", "Summer"]);
+      const data = yield* loadYear(2026).pipe(Effect.provide(env.layer));
+      expect(data.events.map((event) => event.title)).toEqual(["First day", "Last day"]);
       const requests = yield* Ref.get(env.fetch.requests);
       const events = new URL(requests.find((request) => request.url.includes("/events"))!.url);
-      expect(new Date(events.searchParams.get("timeMin")!)).toEqual(new Date(2027, 3, 1));
-      expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 9, 1));
+      expect(new Date(events.searchParams.get("timeMin")!)).toEqual(new Date(2026, 0, 1));
+      expect(new Date(events.searchParams.get("timeMax")!)).toEqual(new Date(2027, 0, 1));
     }),
   );
 });

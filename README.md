@@ -24,6 +24,8 @@ The signed-in calendar and demo share one Model, update function and view.
 - **Year grid:** all-day and multi-day events, with Google Tasks on their due
   dates. Wide screens show one row per month with weekends lined up. Phones
   and print show one column per month.
+- **Endless scrolling:** scroll back or on through the years, from 1970 to 2100;
+  events load as you go, and the year buttons jump from wherever you are
 - **Keyboard first:** arrows, Home/End, type a day or month number, `/` to
   search, `K` for commands, `?` for every shortcut. Browser shortcuts such as
   Ctrl+R and Alt+← keep working.

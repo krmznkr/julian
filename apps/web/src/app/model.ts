@@ -2,11 +2,12 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import {
   buildEventKey,
-  buildMonthSegments,
-  INITIAL_YEAR_VIEW_COLUMNS,
+  columnMonth,
+  columnOf,
   isWritableCalendar,
-  overlapsYear,
+  parseDateInput,
 } from "@julian/domain";
+import { eventsInYear, monthAt } from "./timeline";
 
 // Google adapters may include an explicit undefined for optional wire fields.
 const optionalText = Schema.optional(Schema.NullOr(Schema.String));
@@ -57,6 +58,7 @@ export type Dialog = typeof Dialog.Type;
 export const Model = Schema.Struct({
   page: Page,
   href: Schema.String,
+  // The year in view. Scrolling changes it; `date` is the active day.
   year: Schema.Number,
   date: Schema.String,
   today: Schema.String,
@@ -66,7 +68,12 @@ export const Model = Schema.Struct({
   events: Schema.Array(Event),
   failures: Schema.Array(Failure),
   selectedCalendarIds: Schema.Array(Schema.String),
-  loading: Schema.Boolean,
+  // Years whose events are in `events`, the one on its way, those that failed until
+  // the next refresh, and those a refresh has yet to replace.
+  loadedYears: Schema.Array(Schema.Number),
+  loadingYear: Schema.NullOr(Schema.Number),
+  failedYears: Schema.Array(Schema.Number),
+  staleYears: Schema.Array(Schema.Number),
   hydrated: Schema.Boolean,
   loadId: Schema.Number,
   error: Schema.NullOr(Schema.String),
@@ -82,12 +89,9 @@ export const Model = Schema.Struct({
   connecting: Schema.Boolean,
   sidebarCollapsed: Schema.Boolean,
   width: Schema.Number,
+  // The columns on screen; see `columnOf` in packages/domain.
   firstMonth: Schema.Number,
   lastMonth: Schema.Number,
-  // Month columns loaded from January of `year`: 12 is the next January.
-  columns: Schema.Number,
-  // Whether more columns are on their way, or failed until the next load.
-  extending: Schema.Literals(["idle", "loading", "failed"]),
   printing: Schema.Boolean,
   theme: Schema.Literals(["system", "light", "dark"]),
   fontSize: Schema.String,
@@ -97,7 +101,6 @@ export const Model = Schema.Struct({
   pending: Schema.Array(
     Schema.Struct({
       id: Schema.Number,
-      year: Schema.Number,
       before: Event,
       start: Schema.String,
       end: Schema.String,
@@ -165,21 +168,6 @@ export const Message = UiSchema.TaggedEnum({
     failures: Schema.Array(Failure),
   },
   FailedLoad: { id: Schema.Number, year: Schema.Number, error: Schema.String },
-  // Months the grid appends when scrolling reaches its end; `id` is the load they extend.
-  SucceededExtend: {
-    id: Schema.Number,
-    year: Schema.Number,
-    from: Schema.Number,
-    to: Schema.Number,
-    events: Schema.Array(Event),
-    failures: Schema.Array(Failure),
-  },
-  FailedExtend: {
-    id: Schema.Number,
-    year: Schema.Number,
-    from: Schema.Number,
-    error: Schema.String,
-  },
   ClickedAction: { action: Action },
   ChangedField: {
     field: Schema.Literals(["query", "commandQuery", "titleInput", "yearInput", "moveDate"]),
@@ -203,18 +191,18 @@ export const Message = UiSchema.TaggedEnum({
   },
   ElapsedDigits: { id: Schema.Number },
   SucceededMutation: {
-    year: Schema.Number,
     operation: Schema.String,
     event: Schema.NullOr(Event),
     key: Schema.NullOr(Schema.String),
     title: Schema.String,
   },
-  FailedMutation: { year: Schema.Number, error: Schema.String },
+  FailedMutation: { error: Schema.String },
   SucceededMove: { id: Schema.Number },
   FailedMove: { id: Schema.Number, error: Schema.String },
   DroppedEvent: { key: Schema.String, date: Schema.String },
   ChangedViewport: { width: Schema.Number },
   ScrolledGrid: { first: Schema.Number, last: Schema.Number },
+  SettledScroll: {},
   ChangedPrint: { printing: Schema.Boolean },
   ChangedSystemTheme: { dark: Schema.Boolean },
   SucceededAuth: {},
@@ -227,35 +215,36 @@ export type Message = typeof Message.Type;
 export const eventKey = (event: Event) => buildEventKey(event.id, event.calendarId);
 export const selectedEvent = (model: Model) =>
   model.events.find((event) => eventKey(event) === model.selectedKey);
-export const canModify = (model: Model, event: Event) =>
+export const canModify = (model: Pick<Model, "calendars">, event: Event) =>
   isWritableCalendar(model.calendars.find((calendar) => calendar.id === event.calendarId));
 export const isPending = (model: Model, event: Event) =>
   model.pending.some((move) => eventKey(move.before) === eventKey(event));
 /** Wide screens lay months out as rows of days. Phones and print keep a column per month. */
 export const usesRows = (model: Pick<Model, "width" | "printing">) =>
   model.width >= 1024 && !model.printing;
-export const visibleEvents = (model: Model) =>
-  model.events.filter(
-    (event) =>
-      model.selectedCalendarIds.includes(event.calendarId) &&
-      `${event.title} ${event.description ?? ""} ${event.calendarSummary ?? ""}`
-        .toLowerCase()
-        .includes(model.query.trim().toLowerCase()),
+/** The column a `YYYY-MM-DD` date is in. */
+export const dateColumn = (date: string) =>
+  columnOf(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1);
+/** The calendar years on screen, the one in view first. */
+export const yearsOnScreen = (model: Pick<Model, "year" | "firstMonth" | "lastMonth">) => [
+  ...new Set([model.year, columnMonth(model.firstMonth).year, columnMonth(model.lastMonth).year]),
+];
+/** Whether a year on screen is still loading, rather than one loading ahead of scrolling. */
+export const isLoading = (model: Model) =>
+  model.loadingYear !== null &&
+  yearsOnScreen(model).some(
+    (year) => !model.loadedYears.includes(year) && !model.failedYears.includes(year),
   );
-// Loads also carry the months after December; counts cover the year itself.
-export const visibleYearEventCount = (model: Model) =>
-  visibleEvents(model).filter((event) => overlapsYear(event, model.year)).length;
+export const visibleYearEventCount = (model: Model) => eventsInYear(model, model.year).length;
 export const eventsForDate = (model: Model): readonly Event[] => {
-  const visible = visibleEvents(model);
-  const segments =
-    buildMonthSegments(visible, model.year)[Number(model.date.slice(5, 7)) - 1]?.segments ?? [];
-  const day = Number(model.date.slice(8, 10));
-  return visible.filter((event) =>
-    segments.some(
-      (segment) =>
-        segment.id === eventKey(event) && segment.startDay <= day && segment.endDay >= day,
-    ),
+  const day = parseDateInput(model.date).getDate();
+  const month = monthAt(model, dateColumn(model.date));
+  const keys = new Set(
+    month.segments
+      .filter((segment) => segment.startDay <= day && segment.endDay >= day)
+      .map((segment) => segment.id),
   );
+  return [...month.events.values()].filter((event) => keys.has(eventKey(event)));
 };
 export const initialModel = (href = ""): Model => ({
   page: "loading",
@@ -269,7 +258,10 @@ export const initialModel = (href = ""): Model => ({
   events: [],
   failures: [],
   selectedCalendarIds: [],
-  loading: true,
+  loadedYears: [],
+  loadingYear: null,
+  failedYears: [],
+  staleYears: [],
   hydrated: false,
   loadId: 0,
   error: null,
@@ -285,10 +277,8 @@ export const initialModel = (href = ""): Model => ({
   connecting: false,
   sidebarCollapsed: false,
   width: 1024,
-  firstMonth: 0,
-  lastMonth: 11,
-  columns: INITIAL_YEAR_VIEW_COLUMNS,
-  extending: "idle",
+  firstMonth: columnOf(2026, 0),
+  lastMonth: columnOf(2026, 11),
   printing: false,
   theme: "system",
   fontSize: "medium",

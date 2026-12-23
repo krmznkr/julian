@@ -4,7 +4,7 @@
 // Calendar API and stored selection; the demo plugs in fixture years and an
 // in-memory store. Both render the same view and run the same update function.
 import type { Effect } from "effect";
-import type { CalendarEvent, CalendarSummary, ColumnSpan } from "@julian/domain";
+import type { CalendarEvent, CalendarSummary } from "@julian/domain";
 
 /**
  * Why a load or a write failed. Every adapter's typed errors carry a tag and a
@@ -40,13 +40,13 @@ export type YearViewLoadResult = {
  */
 export type YearViewDataSource = {
   /**
-   * Loads the events in `columns` of `year`'s view: `{ from: 0, to: 15 }` is the
-   * year and the next year's first three months. Scrolling past the loaded
-   * months asks for the next span of the same view.
+   * Loads the events of one calendar year. Scrolling asks for the years around
+   * it one by one. `fresh` also reads the calendar and task lists again; other
+   * loads may reuse them.
    */
   readonly load: (
     year: number,
-    columns: ColumnSpan,
+    fresh: boolean,
   ) => Effect.Effect<YearViewLoadResult, YearViewFailure>;
   readonly persistSelection: (
     availableIds: ReadonlyArray<string>,

@@ -198,6 +198,8 @@
 
 .scroll-guard-x {
   overscroll-behavior-x: contain;
+  /* Months keep their own place; see scroll-anchor.ts. */
+  overflow-anchor: none;
 }
 
 .year-grid-rows {
@@ -223,6 +225,16 @@
 
 .year-grid-height {
   height: 930px;
+}
+
+.year-column-months {
+  width: calc(var(--columns) * (var(--month-col-width) + 4px) - 4px);
+}
+
+.year-column {
+  position: absolute;
+  top: 0;
+  left: calc(var(--column) * (var(--month-col-width) + 4px));
 }
 
 .year-grid-top-pad {
@@ -252,8 +264,19 @@
   height: var(--row-header-height);
 }
 
+/* Each month's place follows from its number alone, so mounting and unmounting
+   months never moves the others or changes the scroll position. */
+.year-row-months {
+  height: calc(var(--columns) * var(--month-row-height));
+}
+
 .year-row {
+  position: absolute;
+  top: calc(var(--column) * var(--month-row-height));
+  right: 0;
+  left: 0;
   height: var(--month-row-height);
+  contain: strict;
 }
 
 .year-row-label {

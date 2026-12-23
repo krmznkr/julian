@@ -12,6 +12,11 @@ export function cellId(month: number, day: number, year = YEAR) {
   return `year-grid-cell-${year}-${month}-${day}`;
 }
 
+/** The `data-month-column` of a zero-based month. */
+export function monthId(month: number, year = YEAR) {
+  return `${year}-${month}`;
+}
+
 export const test = base.extend<{ demo: Page }>({
   demo: async ({ page }, use) => {
     await page.clock.setFixedTime(TODAY);

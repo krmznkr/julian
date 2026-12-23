@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { columnOf } from "@julian/domain";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { buildDemoYear } from "@/demo/demo-data";
@@ -8,6 +9,7 @@ import { MoveEvent } from "./commands";
 import { AnchorDayPanel, KeepFocusInside } from "./dialogs";
 import { EVENT_DRAG_TYPE } from "./event-chip";
 import { Message, eventKey, initialModel, type Model } from "./model";
+import { KeepMonthInPlace } from "./scroll-anchor";
 
 const demo = buildDemoYear(2026, new Date(2026, 2, 10));
 const seed: Model = {
@@ -18,7 +20,7 @@ const seed: Model = {
   today: "2026-03-10",
   date: "2026-03-10",
   yearInput: "2026",
-  loading: false,
+  loadedYears: [2026],
   hydrated: true,
   selectedCalendarIds: demo.calendars.map((calendar) => calendar.id),
 };
@@ -27,7 +29,12 @@ const { attr, text } = Locator;
 
 // A Scene renders the real view from a given Model, with nothing running.
 const scene = (model: Model) =>
-  Effect.map(HtmlScene.make(JulianNoDeps, {}), (steps) => steps.given(model));
+  Effect.map(HtmlScene.make(JulianNoDeps, {}), (steps) => {
+    const given = steps.given(model);
+    return model.page === "calendar" && model.hydrated
+      ? given.expectMount(KeepMonthInPlace())
+      : given;
+  });
 
 describe("view", () => {
   it.effect("a connected calendar offers Disconnect and reports sync failures", () =>
@@ -52,12 +59,21 @@ describe("view", () => {
 
   it.effect("loading states show the calendar skeleton and the refresh notice", () =>
     Effect.gen(function* () {
-      (yield* scene({ ...seed, calendars: [], events: [], loading: true, hydrated: false }))
+      (yield* scene({
+        ...seed,
+        calendars: [],
+        events: [],
+        loadedYears: [],
+        loadingYear: 2026,
+        hydrated: false,
+      }))
         .expect(text("Loading calendars..."))
         .toExist()
         .expect(text("Loading calendar..."))
         .toExist();
-      (yield* scene({ ...seed, loading: true })).expect(text("Loading events...")).toExist();
+      (yield* scene({ ...seed, loadedYears: [], loadingYear: 2026 }))
+        .expect(text("Loading events..."))
+        .toExist();
       (yield* scene({ ...seed, calendars: [], selectedCalendarIds: [], events: [] }))
         .expect(text("Connect Google Calendar to see your calendars and events."))
         .toExist();
@@ -111,22 +127,22 @@ describe("view", () => {
         ...seed,
         width: 900,
         date: "2026-12-10",
-        firstMonth: 9,
-        lastMonth: 14,
+        firstMonth: columnOf(2026, 11),
+        lastMonth: columnOf(2027, 0),
         events: [...seed.events, ...next.events],
       }))
-        .expect(attr("data-month-header", "12"))
+        .expect(attr("data-month-header", "2027-0"))
         .toHaveText("January2027")
-        .expect(attr("data-month-header", "14"))
+        .expect(attr("data-month-header", "2027-2"))
         .toHaveText("March2027")
-        .expect(attr("data-month-column", "15"))
+        .expect(attr("data-month-column", "2027-5"))
         .toBeAbsent()
         .expect(attr("id", "year-grid-cell-2027-0-1"))
         .toExist()
         .expect(text("New year at the cabin"))
         .toExist();
       (yield* scene({ ...seed, date: "2026-12-10", printing: true }))
-        .expect(attr("data-month-column", "12"))
+        .expect(attr("data-month-column", "2027-0"))
         .toBeAbsent();
     }),
   );
@@ -138,7 +154,7 @@ describe("view", () => {
         .expect(attr("data-event-key", eventKey(event)))
         .toHaveAttribute("draggable", "true")
         // 30px rows: 5px into the eleventh row of February.
-        .drop(attr("data-month-column", "1"), {
+        .drop(attr("data-month-column", "2026-1"), {
           data: { [EVENT_DRAG_TYPE]: eventKey(event) },
           y: 10 * 30 + 5,
         })
@@ -150,17 +166,19 @@ describe("view", () => {
     }),
   );
 
-  it.effect("wide screens lay the year out as rows, running on into the next year", () =>
+  it.effect("wide screens lay the year out as rows, running on into the years around it", () =>
     Effect.gen(function* () {
       const next = buildDemoYear(2027, new Date(2026, 2, 10));
-      (yield* scene({ ...seed, lastMonth: 13, events: [...seed.events, ...next.events] }))
+      (yield* scene({ ...seed, events: [...seed.events, ...next.events] }))
         .expect(attr("data-layout", "rows"))
         .toExist()
-        .expect(attr("data-month-header", "0"))
-        .toHaveText("Jan")
-        .expect(attr("data-month-header", "12"))
+        .expect(attr("data-month-header", "2026-0"))
+        .toHaveText("Jan2026")
+        .expect(attr("data-month-header", "2027-0"))
         .toHaveText("Jan2027")
-        .expect(attr("data-month-column", "14"))
+        .expect(attr("data-month-header", "2025-11"))
+        .toHaveText("Dec")
+        .expect(attr("data-month-column", "2027-8"))
         .toBeAbsent()
         // Three spans run over March 10, so its tasks lie on top of them.
         .expect(text("Renew the passport"))
@@ -183,7 +201,7 @@ describe("view", () => {
         .expect(attr("data-event-key", eventKey(event)))
         .toHaveAttribute("draggable", "true")
         // February 2026 starts on a Sunday, six 10px columns in.
-        .drop(attr("data-month-column", "1"), {
+        .drop(attr("data-month-column", "2026-1"), {
           data: { [EVENT_DRAG_TYPE]: eventKey(event) },
           x: (6 + 10) * 10 + 5,
           width: 370,

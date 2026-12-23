@@ -1,7 +1,7 @@
 import { CircleAlert, Info, RefreshCw } from "lucide";
 import { BUILD_INFO, buildLabel } from "@/lib/build-info";
 import { cn } from "@/lib/utils";
-import { Message, visibleYearEventCount, type Model } from "./model";
+import { Message, isLoading, visibleYearEventCount, type Model } from "./model";
 import { act, type Builder } from "./html";
 import { icon } from "./icons";
 import { DrawerConnect } from "./refs";
@@ -145,12 +145,12 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                 .attr("type", "button")
                 .class(buttonClass("ghost", "icon-sm", "size-7 text-muted-foreground/80"))
                 .attr("aria-label", "Reload calendars")
-                .disabled(model.loading)
+                .disabled(isLoading(model))
                 .on("click", act("refresh"))
-                .children(icon(h, RefreshCw, cn("size-3.5", model.loading && "animate-spin"))),
+                .children(icon(h, RefreshCw, cn("size-3.5", isLoading(model) && "animate-spin"))),
             ),
           ),
-          model.loading && model.calendars.length === 0
+          isLoading(model) && model.calendars.length === 0
             ? h.div
                 .class("space-y-3")
                 .children(skeleton(h), pulse(h, "Loading calendars...", "px-1"))
@@ -160,7 +160,7 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                   .class("space-y-2 px-1")
                   .children(
                     model.calendars.length === 0 &&
-                      !model.loading &&
+                      !isLoading(model) &&
                       h.div
                         .class(
                           "space-y-2 rounded-md bg-muted/30 p-3 text-xs text-muted-foreground/80",
@@ -168,7 +168,7 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                         .children(h.p("Connect Google Calendar to see your calendars and events.")),
                     count === 0 &&
                       model.selectedCalendarIds.length > 0 &&
-                      !model.loading &&
+                      !isLoading(model) &&
                       h.div
                         .class("flex items-start gap-2 rounded-md bg-muted/30 p-2")
                         .children(
@@ -177,7 +177,7 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                             .class("flex-1 text-xs text-muted-foreground/70")
                             .children("No events found"),
                         ),
-                    model.loading && model.hydrated && pulse(h, "Loading events..."),
+                    isLoading(model) && model.hydrated && pulse(h, "Loading events..."),
                   ),
               ],
         ),

@@ -99,25 +99,28 @@ export const gridScroll = (event: Event): Option.Option<Message> => {
   const root = event.target;
   if (!(root instanceof HTMLElement) || !root.matches("[data-year-grid-root]"))
     return Option.none();
-  // Rows scroll down through the months, and their height follows the window's.
-  const row = root.matches("[data-layout='rows']")
-    ? root.querySelector<HTMLElement>("[data-month-column]")
-    : null;
-  if (row)
-    return Option.some(
-      Message.ScrolledGrid({
-        first: Math.max(0, Math.floor(root.scrollTop / row.offsetHeight) - 1),
-        last: Math.floor((root.scrollTop + root.clientHeight) / row.offsetHeight) + 1,
-      }),
-    );
-  const width =
-    Number.parseFloat(getComputedStyle(root).getPropertyValue("--month-col-width")) || 220;
-  const first = Math.max(0, Math.floor(root.scrollLeft / (width + 4)) - 1);
+  const months = root.querySelector<HTMLElement>("[data-months]");
+  const header = root.querySelector<HTMLElement>("[data-year-grid-header]");
+  const count = Number(months?.dataset.months);
+  if (!months || !header) return Option.none();
+  const area = root.getBoundingClientRect();
+  const box = months.getBoundingClientRect();
+  // Rows scroll down through the months, below the header stuck to the top.
+  const [start, end, size] = root.matches("[data-layout='rows']")
+    ? [
+        header.getBoundingClientRect().bottom - box.top,
+        area.top + root.clientHeight - box.top,
+        box.height,
+      ]
+    : [area.left - box.left, area.left + root.clientWidth - box.left, box.width];
+  if (!(size > 0)) return Option.none();
+  // A sliver of a month, such as one left by rounding, does not count as on screen.
+  const month = (offset: number) => (offset / size) * count;
+  const first = Math.min(count - 1, Math.max(0, Math.floor(month(start) + 0.05)));
   return Option.some(
     Message.ScrolledGrid({
       first,
-      // Unclamped: reaching past the loaded months asks update for more.
-      last: first + Math.ceil(root.clientWidth / (width + 4)) + 2,
+      last: Math.min(count - 1, Math.max(first, Math.ceil(month(end) - 0.05) - 1)),
     }),
   );
 };
