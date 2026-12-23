@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/krmznkr/julian/compare/v0.13.0...v0.14.0) (2026-12-23)
+
+
+### Features
+
+* steady the year view and show it on the landing page ([#164](https://github.com/krmznkr/julian/issues/164)) ([247b999](https://github.com/krmznkr/julian/commit/247b999c29e608278b45f753be9780cd8a75649c))
+
 ## [0.13.0](https://github.com/krmznkr/julian/compare/v0.12.1...v0.13.0) (2026-12-23)
 
 
