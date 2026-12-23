@@ -35,7 +35,6 @@ const boot = {
   fontSize: "medium",
   density: "comfortable",
   platform: "Linux",
-  reducedMotion: true,
 };
 const failing = Effect.fail(new CalendarFailure({ message: "Offline" }));
 const ports: PortsShape = {

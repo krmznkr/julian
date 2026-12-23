@@ -1,32 +1,42 @@
+/* Inlined into this stylesheet, so text never changes face after it is drawn. */
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 400 700;
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?inline")
+    format("woff2");
+}
+
 :root {
-  --bg: #fafaf9;
-  --fg: #1c1917;
-  --muted: #57534e;
-  --border: #e7e5e4;
-  --accent: #1d4ed8;
-  --card: #ffffff;
+  --bg: #ffffff;
+  --fg: #18181b;
+  --muted: #5b5b64;
+  --border: #e4e4e7;
+  --weekend: #f4f4f5;
+  --accent: #a34d0b;
+  --trip: #f09300;
+  --work: #3f51b5;
+  --family: #e06a5f;
+  --personal: #0b8043;
+  --tint: 20%;
   color-scheme: light dark;
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    sans-serif;
-  line-height: 1.6;
+  font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.55;
+  word-spacing: 0.09em;
   background: var(--bg);
   color: var(--fg);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0a09;
-    --fg: #f5f5f4;
-    --muted: #a8a29e;
-    --border: #292524;
-    --accent: #93c5fd;
-    --card: #1c1917;
+    --bg: #0a0a0a;
+    --fg: #fafafa;
+    --muted: #a5a5ae;
+    --border: #27272a;
+    --weekend: #161618;
+    --accent: #e8843a;
+    --work: #6577e0;
+    --personal: #2aa866;
+    --tint: 34%;
   }
 }
 
@@ -36,8 +46,8 @@
 
 body {
   margin: 0 auto;
-  max-width: 64rem;
-  padding: 0 1.25rem;
+  max-width: 82rem;
+  padding: 0 clamp(1.25rem, 4vw, 3rem);
 }
 
 a {
@@ -82,49 +92,59 @@ a:focus-visible {
   font-size: 1.125rem;
 }
 
-.hero {
-  padding: 4rem 0 3rem;
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
-.eyebrow {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.hero {
+  display: grid;
+  gap: 1.25rem 4rem;
+  padding: clamp(1.75rem, 4vw, 3rem) 0 clamp(1.75rem, 3vw, 2.25rem);
 }
 
 h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(2.25rem, 6vw, 3.75rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  margin: 0;
+  font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.intro p {
+  margin: 0;
 }
 
 .lede {
-  max-width: 40rem;
-  color: var(--muted);
+  max-width: 34rem;
   font-size: 1.125rem;
+}
+
+.intro .actions {
+  margin: 1.25rem 0 0.75rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 2rem 0 0.75rem;
+  gap: 0.625rem;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0 1.25rem;
+  padding: 0 1.125rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   color: var(--fg);
   font-weight: 550;
   text-decoration: none;
+}
+
+.button:hover {
+  border-color: var(--muted);
 }
 
 .button.primary {
@@ -133,35 +153,346 @@ h1 {
   color: var(--bg);
 }
 
+.button.primary:hover {
+  opacity: 0.88;
+}
+
 .note {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.features ul {
+@media (min-width: 56rem) {
+  .hero {
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+  }
+}
+
+.trip {
+  --kind: var(--trip);
+}
+.work {
+  --kind: var(--work);
+}
+.family {
+  --kind: var(--family);
+}
+.personal {
+  --kind: var(--personal);
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+  font-size: 0.875rem;
+}
+
+.filter legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.filter label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.filter label[class]::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+  background: var(--kind);
+  content: "";
+}
+
+.filter input {
+  position: absolute;
+  opacity: 0;
+}
+
+.filter label:hover {
+  color: var(--fg);
+}
+
+.filter label:has(:checked) {
+  background: var(--weekend);
+  color: var(--fg);
+  font-weight: 550;
+}
+
+.filter label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 30rem) {
+  .filter {
+    gap: 0;
+    font-size: 0.8125rem;
+  }
+
+  .filter label {
+    padding: 0 0.5rem;
+  }
+}
+
+/* One row per month over 37 day columns. Weekends fall on the same columns in
+   every row, so their bands are one background behind the whole board. */
+.board {
+  --label: 2.75rem;
+  --day: calc((100% - var(--label)) / 37);
+  border-block: 1px solid var(--border);
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+.row {
+  display: flex;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row strong {
+  flex: none;
+  width: var(--label);
+  padding-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.days {
+  display: grid;
+  flex: 1;
+  grid-template-rows: 1rem repeat(2, 0.875rem);
+  grid-template-columns: repeat(37, minmax(0, 1fr));
+  min-width: 0;
+  padding-bottom: 0.25rem;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(100% / 37 * 5),
+    var(--weekend) calc(100% / 37 * 5) calc(100% / 37 * 7)
+  );
+}
+
+.head .days {
+  grid-template-rows: 1.25rem;
+  padding: 0;
+}
+
+.days i {
+  grid-row: 1;
+  align-self: center;
+  padding-left: 0.25rem;
+  color: var(--muted);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.days b {
+  margin: 1px;
+  padding-left: 0.3125rem;
+  border-left: 3px solid var(--kind);
+  border-radius: 0.1875rem;
+  background: color-mix(in srgb, var(--kind) var(--tint), var(--bg));
+  font-weight: 500;
+  line-height: 0.75rem;
+  white-space: nowrap;
+  transition: opacity 150ms;
+}
+
+.year:has([value="trip"]:checked) b:not(.trip),
+.year:has([value="work"]:checked) b:not(.work),
+.year:has([value="family"]:checked) b:not(.family),
+.year:has([value="personal"]:checked) b:not(.personal) {
+  opacity: 0.12;
+}
+
+/* Too narrow for dates and titles: the shapes carry the year on their own. */
+@media (max-width: 60rem) {
+  .board {
+    --label: 2.25rem;
+  }
+
+  .row:not(.head) .days {
+    grid-template-rows: 0 repeat(2, 0.625rem);
+    padding-block: 0.25rem;
+  }
+
+  .days i,
+  .days span {
+    display: none;
+  }
+
+  .head .days i {
+    display: block;
+    padding: 0;
+    font-size: 0.5rem;
+    text-align: center;
+  }
+
+  .days b {
+    margin: 1px 0;
+    padding: 0;
+    background: color-mix(in srgb, var(--kind) 75%, var(--bg));
+    border-left-width: 2px;
+  }
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.reading,
+.split,
+.private {
+  margin-top: clamp(4rem, 9vw, 7rem);
+}
+
+.reading ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
-  margin: 0;
+  gap: 2rem 3rem;
+  margin: 1.75rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.features li {
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--card);
-}
-
-.features h3 {
+.reading h3 {
   margin: 0 0 0.25rem;
-  font-size: 1rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
-.features p {
+.reading p,
+.split p {
+  max-width: 34rem;
   margin: 0;
   color: var(--muted);
+}
+
+.split {
+  display: grid;
+  gap: 2rem 4rem;
+}
+
+.split p {
+  margin-top: 1rem;
+}
+
+@media (min-width: 56rem) {
+  .split {
+    grid-template-columns: 1fr 1.15fr;
+    align-items: center;
+  }
+
+  .paper {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+.keys {
+  margin: 0;
+}
+
+.keys div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  align-items: center;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.keys div:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.keys dt {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.keys dd {
+  margin: 0;
+}
+
+/* Paper is white in either theme, and so are the colors on it. */
+.sheet {
+  --work: #3f51b5;
+  --personal: #0b8043;
+  width: 100%;
+  max-width: 40rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: #ffffff;
+  box-shadow: 0 1.5rem 3rem -1.5rem rgb(0 0 0 / 25%);
+}
+
+.sheet text {
+  fill: #18181b;
+  font-size: 6px;
+  font-weight: 600;
+}
+
+.sheet rect {
+  fill: color-mix(in srgb, var(--kind) 40%, #ffffff);
+}
+
+.sheet .page {
+  fill: #f4f4f5;
+}
+
+.private {
+  padding: clamp(2rem, 5vw, 3.5rem);
+  border-radius: 1rem;
+  background: var(--weekend);
+}
+
+.private h2 {
+  max-width: 24ch;
+  font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+  letter-spacing: -0.03em;
+}
+
+.private p {
+  max-width: 38rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 56rem) {
+  .private {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 0 4rem;
+  }
+
+  .private h2 {
+    grid-row: span 2;
+  }
+
+  .private p:not(.actions) {
+    margin-top: 0.375rem;
+  }
+}
+
+.private .actions {
+  margin-top: 1.75rem;
 }
 
 kbd,
@@ -171,9 +502,12 @@ code {
 }
 
 kbd {
-  padding: 0 0.3em;
+  min-width: 1.75rem;
+  padding: 0.125rem 0.4rem;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-bottom-width: 2px;
+  border-radius: 0.3125rem;
+  text-align: center;
 }
 
 .prose {
@@ -198,7 +532,7 @@ kbd {
 }
 
 .site-footer {
-  margin-top: 3rem;
+  margin-top: clamp(3rem, 7vw, 5rem);
   padding: 1.5rem 0 2.5rem;
   border-top: 1px solid var(--border);
   color: var(--muted);

@@ -23,6 +23,32 @@ test("all twelve months are on screen at once, with weekends lined up", async ({
   expect(new Set(layout.saturdays).size).toBe(1);
 });
 
+test("a laptop window shows all twelve months, today in December included", async ({ page }) => {
+  // What a 13-inch laptop leaves for the page once the browser has its bars.
+  await page.setViewportSize({ width: 1440, height: 780 });
+  await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
+  await page.goto("/demo");
+  await expect(page.locator(`#${cellId(11, 23)}`)).toBeInViewport({ ratio: 1 });
+  const cut = await page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    return {
+      january: box("[data-year-grid-header]").bottom - box('[data-month-column="2026-0"]').top,
+      december: box('[data-month-column="2026-11"]').bottom - box("[data-year-grid-root]").bottom,
+    };
+  });
+  expect(cut.january).toBeLessThanOrEqual(1);
+  expect(cut.december).toBeLessThanOrEqual(1);
+});
+
+test("the demo never opens a dialog by itself", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-03-10T12:00:00Z") });
+  await page.goto("/demo");
+  await expect(page.getByRole("application")).toBeFocused();
+  await page.clock.runFor(20_000);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a date and its count of hidden events never overlap in the narrowest day", async ({
   demo: page,
 }) => {

@@ -301,8 +301,8 @@ The demo uses the same update and view with seeded sample data. Its Ref store
 supports creation, renaming, moves and deletion for each visited year. Edits
 and hidden-calendar choices survive navigation and refresh within the visit;
 Reset demo restores the fixture state. No demo state is persisted to disk.
-The tour is a sequence of interruptible timer Commands. User interaction
-stops it, and autoplay respects reduced motion and narrow screens.
+The tour is a sequence of interruptible timer Commands. It starts only when
+asked for, since it opens dialogs over the calendar, and user interaction stops it.
 
 ### Privacy at the runtime boundary
 

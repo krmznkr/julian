@@ -16,8 +16,7 @@ export default defineConfig({
   use: {
     timezoneId: "UTC",
     baseURL,
-    // The landing demo autoplays a scripted tour unless the visitor prefers
-    // reduced motion; tests drive the grid themselves.
+    // Dialogs fade in; tests measure them at rest.
     reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

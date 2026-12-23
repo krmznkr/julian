@@ -112,7 +112,6 @@ export const Model = Schema.Struct({
   digitId: Schema.Number,
   tour: Schema.Number,
   tourRunning: Schema.Boolean,
-  reducedMotion: Schema.Boolean,
 });
 export type Model = typeof Model.Type;
 
@@ -154,7 +153,6 @@ export const Message = UiSchema.TaggedEnum({
     fontSize: Schema.String,
     density: Schema.String,
     platform: Schema.String,
-    reducedMotion: Schema.Boolean,
   },
   ChangedUrl: { href: Schema.String },
   // `internal` links stay in the app; others leave the page.
@@ -292,5 +290,4 @@ export const initialModel = (href = ""): Model => ({
   digitId: 0,
   tour: 0,
   tourRunning: false,
-  reducedMotion: true,
 });

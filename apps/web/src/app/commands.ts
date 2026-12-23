@@ -271,7 +271,8 @@ export const RevealDate = Command.make(
       const rows = root.matches("[data-layout='rows']");
       // The rows are all as high as each other, so January's place follows from any of them.
       if (rows && wholeYear) {
-        const row = column.getBoundingClientRect();
+        // The whole row: the days inside it leave out its border.
+        const row = (column.parentElement ?? column).getBoundingClientRect();
         const above = (Number(date.slice(5, 7)) - 1) * row.height;
         root.scrollTo({
           top: root.scrollTop + row.top - above - header.getBoundingClientRect().bottom,

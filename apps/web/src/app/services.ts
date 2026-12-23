@@ -28,14 +28,7 @@ export class CalendarFailure extends Schema.TaggedError<CalendarFailure>()("Cale
 
 type BootInfo = Pick<
   Model,
-  | "today"
-  | "width"
-  | "theme"
-  | "sidebarCollapsed"
-  | "fontSize"
-  | "density"
-  | "platform"
-  | "reducedMotion"
+  "today" | "width" | "theme" | "sidebarCollapsed" | "fontSize" | "density" | "platform"
 > & { readonly connected: boolean; readonly href: string };
 export type PortsShape = {
   readonly boot: Effect.Effect<BootInfo>;
@@ -194,7 +187,6 @@ export const browserPortsLayer = Layer.effect(
           fontSize: safeRead("julian.settings.fontSize", "medium"),
           density: safeRead("julian.settings.density", "comfortable"),
           platform: navigator.platform,
-          reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         };
       }),
       source: (demo) => (demo ? source : googleSource),

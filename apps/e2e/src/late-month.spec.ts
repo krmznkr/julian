@@ -117,12 +117,12 @@ for (const [name, device, next, previous] of [
 }
 
 test.describe("desktop tour", () => {
-  // The tour autoplays only on wide screens without reduced motion.
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
   for (const day of [12, 27]) {
     test(`step 1 opens October ${day}'s details beside the day`, async ({ page }) => {
       await openDemoOn(page, day);
+      await page.getByRole("button", { name: "Watch 15s tour" }).click();
       await expect(page.getByText("Tour 1/3")).toBeVisible();
       const details = page.getByRole("dialog", { name: `October ${day} events` });
       await expect(details).toBeVisible();

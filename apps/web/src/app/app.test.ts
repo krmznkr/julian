@@ -69,7 +69,6 @@ const bootInfo = {
   fontSize: "medium",
   density: "comfortable",
   platform: "Linux",
-  reducedMotion: true,
 };
 
 describe("application lifecycle", () => {
@@ -162,7 +161,6 @@ describe("application lifecycle", () => {
         theme: "light",
         density: "compact",
         platform: "MacIntel",
-        reducedMotion: false,
       }),
     );
     expect(callback.model.href).toBe("/auth/callback");
@@ -204,7 +202,9 @@ describe("application lifecycle", () => {
     expect(loads(booted)).toEqual([expect.objectContaining({ year: 2026, fresh: true, delay: 0 })]);
     const first = update(booted.model, loaded(2026, seed.events));
     expect(first.model).toMatchObject({ hydrated: true, loadedYears: [2026], loadingYear: 2027 });
-    expect(names(first)).toEqual(["RevealDate", "julian/LoadYear"]);
+    // The empty grid opened on its day already; filling it in must not scroll it.
+    expect(names(booted)).toContain("RevealDate");
+    expect(names(first)).toEqual(["julian/LoadYear"]);
     expect(loads(first)).toEqual([expect.objectContaining({ year: 2027, fresh: false })]);
     const second = update(first.model, loaded(2027));
     expect(loads(second)).toEqual([expect.objectContaining({ year: 2025 })]);

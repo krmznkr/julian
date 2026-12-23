@@ -21,7 +21,7 @@ const DAY_COLUMNS = `repeat(${ROW_COLUMNS}, minmax(0, 1fr))`;
 // Only an estimate: text that is wider still ends in an ellipsis.
 const SIDEBAR_WIDTH = 288;
 const ROW_CHROME_WIDTH = 100;
-const CHARACTER_WIDTH = 6.4;
+const CHARACTER_WIDTH = 5.8;
 /** The estimated width of a day, which every row's title estimates share. */
 export const rowDayWidth = (model: Pick<Model, "width" | "sidebarCollapsed">) =>
   Math.max(
@@ -33,7 +33,7 @@ export const weekdayHeader = (h: Builder) =>
   h.div
     .attr("data-year-grid-header", "")
     .attr("aria-hidden", "true")
-    .class("year-row-header sticky top-0 z-30 flex bg-background/95 backdrop-blur")
+    .class("year-row-header sticky top-0 z-30 flex bg-background")
     .children(
       h.div.class("year-row-label sticky left-0 z-10 bg-background"),
       h.div
@@ -67,7 +67,10 @@ const rowCell = (
     .style({ gridColumn: `${offset + day} / ${offset + day + 1}` })
     .class(
       cn(
-        "year-row-cell relative min-w-0 border-l border-border/50",
+        // Hundreds of days are mounted while scrolling, and positioning each one and
+        // its date costs more per frame than the rest of the grid together.
+        "min-w-0 border-l border-border/50",
+        hidden > 0 && "relative",
         isWeekend(month.year, month.month, day) && "bg-muted/60 dark:bg-muted/35",
         isToday && "bg-[var(--accent-brand)]/5",
         isFocused && "bg-[var(--accent-brand)]/12",
@@ -78,7 +81,7 @@ const rowCell = (
       h.span
         .class(
           cn(
-            "year-row-date year-grid-day-number pointer-events-none absolute top-0.5 left-px rounded-[4px] px-px py-[3px] text-muted-foreground select-none",
+            "year-row-date year-grid-day-number pointer-events-none mt-0.5 ml-px block w-fit rounded-[4px] px-px py-[3px] text-muted-foreground select-none",
             isFocused && "text-foreground",
             isToday && "bg-[var(--accent-brand-text)] font-semibold text-background",
           ),
@@ -194,7 +197,7 @@ export const monthRow = (
                 h.div
                   .key("focused-day")
                   .class(
-                    "pointer-events-none z-10 rounded-[3px] ring-2 ring-[var(--accent-brand)] ring-inset",
+                    "year-active-day pointer-events-none z-10 rounded-[3px] ring-2 ring-[var(--accent-brand)] ring-inset",
                   )
                   .style({
                     gridColumn: `${offset + focusedDay} / ${offset + focusedDay + 1}`,

@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-// The demo banner and tour row are compact below 768px and keep their
-// centred two-row layout on wider screens. Pixel 7 checks live in mobile.spec.ts.
+// The demo banner and tour row are compact below 768px and share one line from
+// 1280px, which leaves room for the whole year. Pixel 7 checks live in mobile.spec.ts.
 
 const monthHeaderTop = (page: Page) =>
   page.locator("[data-year-grid-header]").evaluate((header) => header.getBoundingClientRect().top);
@@ -46,12 +46,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 test.describe("on a desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the demo chrome keeps its layout", async ({ demo: page }) => {
-    await expect(page.getByText("Try it here. Changes stay in this demo.")).toBeVisible();
-    await expect(
-      page.getByText("Your turn. Click a day to explore, or add a sample event."),
-    ).toBeVisible();
+  test("the demo chrome takes one line", async ({ demo: page }) => {
+    await expect(page.getByText("Changes stay in this demo.")).toBeVisible();
+    await expect(page.getByText("Click a day to explore, or add a sample event.")).toBeVisible();
     for (const name of controlNames) await expect(page.getByRole("button", { name })).toBeVisible();
-    expect(await monthHeaderTop(page)).toBeLessThanOrEqual(160);
+    expect(await monthHeaderTop(page)).toBeLessThanOrEqual(115);
   });
 });
