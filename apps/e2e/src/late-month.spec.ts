@@ -89,10 +89,11 @@ for (const [name, device, next, previous] of [
       });
     }
 
-    test("an early-month today needs no scroll", async ({ page }) => {
+    test("an early-month today opens fully in view", async ({ page }) => {
       await openDemoOn(page, 12);
       await expectDayFullyVisible(page, 12);
-      expect(await scrollTop(page)).toBe(0);
+      // Columns show their first day too; rows scroll down through the years instead.
+      if (name === "Pixel 7") expect(await scrollTop(page)).toBe(0);
     });
 
     test("arrowing to the end of the month and back keeps the active day in view", async ({

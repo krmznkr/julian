@@ -10,13 +10,13 @@ export const appHref = (url: URL) =>
     ? `${url.pathname}${url.hash}`
     : `${url.pathname}${url.search}${url.hash}`;
 
-export const calendarHref = (model: Pick<Model, "page" | "year" | "date" | "details">) => {
+export const calendarHref = (model: Pick<Model, "page" | "date" | "details">) => {
   const query = new URLSearchParams({
     month: String(Number(model.date.slice(5, 7))),
     day: String(Number(model.date.slice(8, 10))),
   });
   query.set("details", String(model.details));
-  return `${model.page === "demo" ? "/demo" : ""}/${model.year}?${query}`;
+  return `${model.page === "demo" ? "/demo" : ""}/${model.date.slice(0, 4)}?${query}`;
 };
 
 export const resolveRoute = (href: string, today: string, connected: boolean) => {

@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide";
 import { cn } from "@/lib/utils";
-import { Message, visibleYearEventCount, type Model } from "./model";
+import { Message, isLoading, visibleYearEventCount, type Model } from "./model";
 import { act, monthName, type Builder, type Content } from "./html";
 import { dayDetails, dialogView } from "./dialogs";
 import { gridView } from "./grid-view";
@@ -370,7 +370,7 @@ const errorToast = (model: Model, h: Builder) =>
     );
 
 const refreshNotice = (model: Model, h: Builder) =>
-  model.loading &&
+  isLoading(model) &&
   model.hydrated &&
   h.div
     .class("pointer-events-none absolute top-4 right-4 z-20")
@@ -435,7 +435,7 @@ const calendarScreen = (model: Model, h: Builder) =>
                 .children(
                   errorToast(model, h),
                   refreshNotice(model, h),
-                  model.loading && !model.hydrated
+                  !model.hydrated
                     ? h.div
                         .class(
                           "flex h-full items-center justify-center text-sm text-muted-foreground",

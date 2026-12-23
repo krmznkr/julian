@@ -3,9 +3,8 @@ import { GoogleAuth } from "@julian/google/google-auth";
 import { Navigation } from "@julian/google/navigation";
 import {
   addDays,
-  getEventBounds,
+  eventYears,
   isWritableCalendar,
-  startOfColumn,
   parseDateInput,
   toDateInputValue,
   type CalendarEvent,
@@ -84,34 +83,22 @@ export const browserPortsLayer = Layer.effect(
         return events;
       });
     const source: YearViewDataSource = {
-      load: (year, columns) =>
+      load: (year) =>
         Effect.gen(function* () {
-          const start = startOfColumn(year, columns.from);
-          const end = startOfColumn(year, columns.to);
-          const firstYear = start.getFullYear();
-          const years = Array.from(
-            { length: startOfColumn(year, columns.to - 1).getFullYear() - firstYear + 1 },
-            (_, index) => firstYear + index,
-          );
-          // Each demo year holds its own events; a later year contributes those
-          // that start inside the span, so an event never arrives twice.
-          const stored = yield* Effect.forEach(years, (item) =>
-            Effect.map(storedYear(item), (events) =>
-              events.filter((event) => {
-                const bounds = getEventBounds(event);
-                return (
-                  bounds !== null &&
-                  bounds.start < end &&
-                  (item === firstYear ? bounds.end > start : bounds.start >= start)
-                );
-              }),
-            ),
-          );
-          const excluded = yield* Ref.get(hidden);
+          yield* storedYear(year);
           const seed = buildDemoYear(year, today);
+          const excluded = yield* Ref.get(hidden);
+          // Each demo year holds the events it was seeded with. One that moved, or
+          // runs over New Year, belongs to every year it touches.
+          const events = Object.values(yield* Ref.get(store))
+            .flat()
+            .filter((event) => {
+              const years = eventYears(event);
+              return years !== null && years.first <= year && years.last >= year;
+            });
           return {
             calendars: seed.calendars,
-            events: stored.flat(),
+            events,
             failures: [],
             selectedCalendarIds: seed.calendars
               .map((calendar) => calendar.id)

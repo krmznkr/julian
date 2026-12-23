@@ -13,6 +13,9 @@ import { icon } from "./icons";
 import { Message, canModify, type Event, type Model } from "./model";
 import type { Builder } from "./html";
 
+/** What a chip needs beyond its event. */
+type ChipContext = Pick<Model, "calendars" | "query">;
+
 // Pixels each event running underneath indents a chip by, up to a limit that
 // leaves room for a title in the narrowest column.
 const INDENT = 8;
@@ -33,7 +36,7 @@ const highlightParts = (title: string, query: string) => {
   return step(0);
 };
 
-const highlightedText = (text: string, model: Model, h: Builder) =>
+const highlightedText = (text: string, model: ChipContext, h: Builder) =>
   highlightParts(text, model.query).map((part) =>
     part.match
       ? h.mark
@@ -54,7 +57,7 @@ const chipMeta = (event: Event) => {
   return !coversWholeDays(event) ? formatTimeRange(event) : days > 1 ? `${days} days` : null;
 };
 
-const chipColor = (model: Model, segment: EventSegment) =>
+const chipColor = (model: ChipContext, segment: EventSegment) =>
   segment.calendarColor ??
   model.calendars.find((calendar) => calendar.id === segment.calendarId)?.backgroundColor ??
   "#6b7280";
@@ -71,9 +74,14 @@ const chipButton = (segment: EventSegment, event: Event, h: Builder) =>
     .on("click", Message.ClickedEvent({ key: segment.id }));
 
 // Writable all-day events can be dragged onto another day of the grid.
-const isDraggable = (model: Model, event: Event) => event.allDay && canModify(model, event);
+const isDraggable = (model: ChipContext, event: Event) => event.allDay && canModify(model, event);
 
-export const eventChip = (model: Model, placement: ChipPlacement, event: Event, h: Builder) => {
+export const eventChip = (
+  model: ChipContext,
+  placement: ChipPlacement,
+  event: Event,
+  h: Builder,
+) => {
   const { segment, depth, index, count, freeRows } = placement;
   const indent = Math.min(depth, MAX_INDENTS) * INDENT;
   const meta = freeRows > 1 ? chipMeta(event) : null;
@@ -130,7 +138,7 @@ export const eventChip = (model: Model, placement: ChipPlacement, event: Event, 
  * running on over the free days after it.
  */
 export const rowEventChip = (
-  model: Model,
+  model: ChipContext,
   placement: RowPlacement,
   offset: number,
   event: Event,

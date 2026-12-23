@@ -3,15 +3,14 @@ import { Effect } from "effect";
 import { resolveSelectedCalendarIds } from "@/lib/calendar-selection";
 import type { AppError, GoogleApiFailure } from "@julian/google/errors";
 import {
-  INITIAL_YEAR_VIEW_COLUMNS,
-  startOfColumn,
+  startOfNextYear,
+  startOfYear,
   toDateInputValue,
   toUtcDateOnly,
   TASKS_CALENDAR_COLOR,
   TASKS_CALENDAR_ID,
   type CalendarEvent,
   type CalendarSummary,
-  type ColumnSpan,
 } from "@julian/domain";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
 import { GoogleTasks, type GoogleTasksShape } from "@julian/google/google-tasks";
@@ -25,9 +24,19 @@ interface YearData {
   readonly failures: ReadonlyArray<{ readonly source: string; readonly message: string }>;
 }
 
+type Failure = YearData["failures"][number];
+
+/** What every year shares: the calendars and every open task, whatever its due date. */
+export interface CalendarSources {
+  readonly calendars: ReadonlyArray<CalendarSummary>;
+  readonly tasks: ReadonlyArray<CalendarEvent>;
+  readonly failures: ReadonlyArray<Failure>;
+}
+
 interface Partial<A> {
   readonly value: A;
-  readonly failure: { readonly source: string; readonly message: string } | undefined;
+  readonly failure: Failure | undefined;
+  readonly error?: AppError;
 }
 
 // Recover a non-critical source to a fallback value while keeping evidence of
@@ -45,10 +54,14 @@ const optional = <A, E extends AppError, R>(
         Effect.as<Partial<A>>({
           value: fallback,
           failure: { source, message: error.message },
+          error,
         }),
       ),
     ),
   );
+
+const wasAnswered = (error: AppError) =>
+  error._tag === "Google.ApiError" && error.status !== undefined;
 
 const tasksCalendar: CalendarSummary = {
   id: TASKS_CALENDAR_ID,
@@ -58,24 +71,35 @@ const tasksCalendar: CalendarSummary = {
   accessRole: "reader",
 };
 
-const INITIAL_COLUMNS: ColumnSpan = { from: 0, to: INITIAL_YEAR_VIEW_COLUMNS };
-
-// Loads `columns` of the year view: by default the year and the next year's
-// first months, which the grid shows after December. Scrolling on loads later spans.
-export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
-  year: number,
-  columns: ColumnSpan = INITIAL_COLUMNS,
-) {
+// The calendar list is critical: without it there is nothing to render, so its
+// failure stays in the error channel. Tasks degrade to a reported failure.
+export const loadCalendarSources = Effect.gen(function* () {
   const config = yield* AppConfig;
   const calendarApi = yield* GoogleCalendarApi;
   const tasksApi = yield* GoogleTasks;
-
-  // The calendar list is critical: without it there is nothing to render, so
-  // this failure stays in the error channel.
   const calendars = yield* calendarApi.listCalendars;
+  const tasks = yield* optional(
+    "tasks",
+    { events: [] as ReadonlyArray<CalendarEvent>, failures: [] as YearData["failures"] },
+    loadTaskEvents(tasksApi, config.apiConcurrency),
+  );
+  return {
+    calendars,
+    tasks: tasks.value.events,
+    failures: [...(tasks.failure ? [tasks.failure] : []), ...tasks.value.failures],
+  } satisfies CalendarSources;
+}).pipe(Effect.withSpan("CalendarYear.loadSources"));
 
-  const startDate = startOfColumn(year, columns.from);
-  const endDate = startOfColumn(year, columns.to);
+// Loads the events of one calendar year from every calendar in `sources`.
+export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
+  year: number,
+  sources: CalendarSources,
+) {
+  const config = yield* AppConfig;
+  const calendarApi = yield* GoogleCalendarApi;
+  const { calendars } = sources;
+  const startDate = startOfYear(year);
+  const endDate = startOfNextYear(year);
 
   const perCalendar = yield* Effect.forEach(
     calendars,
@@ -99,16 +123,20 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
     { concurrency: config.apiConcurrency },
   );
 
-  const taskEvents = yield* optional(
-    "tasks",
-    { events: [] as ReadonlyArray<CalendarEvent>, failures: [] as YearData["failures"] },
-    loadTaskEvents(tasksApi, startDate, endDate, config.apiConcurrency),
-  );
+  // When Google answered for no calendar at all, such as when offline, the year is
+  // still unknown and must not pass for an empty one. A refusal is an answer.
+  const unanswered = perCalendar[0]?.error;
+  if (unanswered && perCalendar.every(({ error }) => error && !wasAnswered(error)))
+    return yield* unanswered;
 
+  const first = toDateInputValue(startDate);
+  const last = toDateInputValue(endDate);
+  const tasks = sources.tasks.filter((event) => event.start >= first && event.start < last);
   const allCalendars = [...calendars, tasksCalendar];
-  const failures = [...perCalendar, taskEvents]
-    .flatMap((result) => (result.failure === undefined ? [] : [result.failure]))
-    .concat(taskEvents.value.failures);
+  const failures = [
+    ...perCalendar.flatMap((result) => (result.failure ? [result.failure] : [])),
+    ...sources.failures,
+  ];
 
   const selectedCalendarIds = yield* resolveSelectedCalendarIds(
     allCalendars.map((calendar) => calendar.id),
@@ -117,21 +145,17 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
   return {
     calendars: allCalendars,
     selectedCalendarIds,
-    events: [...perCalendar.flatMap((result) => result.value), ...taskEvents.value.events],
+    events: [...perCalendar.flatMap((result) => result.value), ...tasks],
     failures,
   } satisfies YearData;
 });
 
 const loadTaskEvents = (
   tasksApi: GoogleTasksShape,
-  startDate: Date,
-  endDate: Date,
   concurrency: number,
 ): Effect.Effect<Pick<YearData, "events" | "failures">, GoogleApiFailure> =>
   Effect.gen(function* () {
     const lists = yield* tasksApi.listTaskLists;
-    const first = toDateInputValue(startDate);
-    const last = toDateInputValue(endDate);
 
     const perList = yield* Effect.forEach(
       lists,
@@ -166,8 +190,7 @@ const loadTaskEvents = (
             htmlLink: null,
           },
         ];
-      })
-      .filter((event) => event.start >= first && event.start < last);
+      });
     return {
       events,
       failures: perList.flatMap((result) => (result.failure === undefined ? [] : [result.failure])),

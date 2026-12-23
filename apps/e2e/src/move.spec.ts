@@ -13,7 +13,7 @@ test("an all-day event can be dragged to another day", async ({ demo: page }) =>
   await createDentist(page);
 
   const chip = grid.getByRole("button", { name: "Dentist", exact: true });
-  const target = page.locator('[data-month-column="2"] [data-day-cell-frame="13"]');
+  const target = page.locator('[data-month-column="2026-2"] [data-day-cell-frame="13"]');
   const box = await target.boundingBox();
   if (!box) throw new Error("No March 13 cell");
   await chip.hover();

@@ -32,7 +32,6 @@ describe("routes", () => {
   it("round-trips focus and details", () => {
     const href = calendarHref({
       page: "demo",
-      year: 2026,
       date: "2026-10-27",
       details: true,
     });
@@ -44,7 +43,6 @@ describe("routes", () => {
     expect(
       calendarHref({
         page: "calendar",
-        year: 2026,
         date: "2026-01-02",
         details: false,
       }),

@@ -137,14 +137,14 @@ flow.
 flowchart LR
   auth["Valid access token"]
   calendars["List calendars"]
-  events["Fetch each calendar's year<br/>plus the months loaded after it"]
+  events["Fetch each calendar's year,<br/>then the years around it"]
   taskLists["List task lists"]
   tasks["Fetch incomplete tasks<br/>for each list in parallel"]
   map["Map Google payloads to<br/>CalendarSummary + CalendarEvent"]
   synthetic["Combine tasks into a<br/>read-only synthetic Tasks calendar"]
   selection["Apply persisted hidden-calendar selection"]
-  segment["Clip events to the year,<br/>split across months, assign lanes"]
-  render["Virtualized 12-month year grid"]
+  segment["Group events by year,<br/>split across months, assign lanes"]
+  render["Virtualized grid, 1970 to 2100"]
 
   auth --> calendars --> events --> map
   auth --> taskLists --> tasks --> synthetic --> map
@@ -217,6 +217,8 @@ component libraries or TanStack routes.
 | `app/commands.ts` | Loads, writes, OAuth, history, storage, focus and scrolling |
 | `app/refs.ts` | Element refs the focus and scroll Commands reach |
 | `app/subscriptions.ts` | Keyboard, link, history, resize, scroll, media and print events |
+| `app/timeline.ts` | Which events each year and month shows, kept between renders |
+| `app/scroll-anchor.ts` | Keeps the same months on screen when they change size |
 | `app/view.ts`, `grid-view.ts`, `row-view.ts`, `dialogs.ts` | Pure HTML rendering |
 | `app/services.ts` | Browser services and the in-memory demo adapter |
 
@@ -237,9 +239,8 @@ requests still use the existing service graph in `lib/effect/runtime.ts`.
 Calendar content stays in the browser; no new server or storage is involved.
 
 `LoadYear` runs in Effect UI's `switch` mode: starting a load while another is
-in flight interrupts the earlier run, so a superseded year stops calling
-Google. Load IDs and years still reject any completion that
-arrives late. Partial source failures remain
+in flight interrupts the earlier run, so a year scrolled away from stops calling
+Google. Load IDs reject any completion from before a refresh. Partial source failures remain
 visible beside the calendar list. Refreshes merge outstanding optimistic
 moves instead of overwriting them with an older API response.
 
@@ -247,8 +248,8 @@ Create, rename and delete keep their dialog open on failure so the visitor can
 retry. Moves update the Model immediately and retain their original dates by
 operation ID. Writes to different events run independently; another move of
 the same event waits for its pending save. A failed move rolls back only its
-dates, preserving concurrent edits and other events. Completions from another
-displayed year cannot replace the current year's data.
+dates, preserving concurrent edits and other events. All loaded years share one
+list of events, so a write applies wherever the visitor has scrolled since.
 
 ### Keyboard, dialogs and display
 
@@ -259,18 +260,37 @@ with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
 
-Months are virtualized from the scroll position: only the months on
-screen and the focused month are mounted, with spacers holding the rest. After
-December the grid keeps going. A load fetches the year and the next year's first
-months (`NEXT_YEAR_PREVIEW_MONTHS` in `packages/domain`, currently three). When
-scrolling reaches the last loaded month, `ExtendYear` fetches the next
-`YEAR_VIEW_EXTEND_COLUMNS` (six) and appends them, so scrolling on never
-runs out. Extensions carry the load id, year and first column, so one from a superseded load is dropped; a failed one stays off until
-the next load, and a refresh reloads every month already scrolled through.
-Extensions stop at the end of 2100, the last year the calendar opens (the
-initial preview still shows early 2101 for 2100). The event count still covers the year alone.
-Clicking a later day or event, or arrowing past December, moves to that
-year. The print subscription mounts all twelve months and the print
+The grid is one timeline of every month from January 1970 to December 2100, and
+it scrolls both ways through all of them. A month's `column` is its index in that
+timeline (`columnOf` in `packages/domain`), and CSS places it from that number
+alone. Nothing is ever prepended, so the scroll position never needs correcting
+as months mount or events arrive. Only the months on screen, a few beyond each
+edge and the active day's month are mounted.
+
+- **The year in view.** `year` in the Model is the year in the middle of the
+  screen. Scrolling updates it, and with it the top bar, the event count and what
+  Previous and Next year step from. Year navigation, Today and links scroll to
+  that year's January; arrow keys and clicks scroll no further than they must.
+- **The active day.** `date` stays put while it is on screen. When scrolling rests
+  with it out of view, `SettledScroll` moves it to the same month and day in the
+  year in view and replaces the link, so keys, new events and a reload act on what
+  is on screen. Open day details hold it in place.
+- **Loading.** Events load by calendar year, one year at a time: those on screen,
+  then one ahead on each side (`loadMissing` in `app/app.ts`). A load that
+  scrolling asks for waits 150 ms, so years a fast scroll only passes are never
+  requested. The calendar and task lists are read once per refresh and shared by
+  every year. A failed year on screen shows an error and stays off until the next
+  refresh; one loading ahead fails quietly.
+- **Refreshing.** A refresh reloads the years on screen and their neighbors. Other
+  years keep their events until they are scrolled to again and replaced.
+- **Rendering.** `app/timeline.ts` keeps each month's layout until an event in its
+  year changes, and rows and columns render through `h.lazy`, so scrolling by a
+  month builds only the month it uncovers.
+- **Resizing.** Row heights follow the window's height, so `KeepMonthInPlace` in
+  `app/scroll-anchor.ts` rescales the scroll position to keep the same months on
+  screen.
+
+The print subscription mounts all twelve months and the print
 stylesheet fits them on one landscape page. The grid and details use the same
 domain segments, including the rule for short events crossing midnight.
 Date arithmetic lives in `packages/domain`.

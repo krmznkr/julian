@@ -1,5 +1,5 @@
 import { clampCell, type KeyboardCell } from "@/year-view/year-grid-keyboard";
-import { MAX_YEAR, MIN_YEAR } from "@/year-view/constants";
+import { FIRST_CALENDAR_YEAR, LAST_CALENDAR_YEAR } from "@julian/domain";
 
 type YearViewSearch = {
   month?: number | undefined;
@@ -50,7 +50,7 @@ export function buildYearViewSearch(focus: {
 export function parseYearParam(raw: string): number | null {
   if (!/^\d{4}$/.test(raw)) return null;
   const year = Number(raw);
-  return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
+  return year >= FIRST_CALENDAR_YEAR && year <= LAST_CALENDAR_YEAR ? year : null;
 }
 
 /** A `/{yyyy}/{mm}` month segment (`3` or `03`) as 1–12, or null. */

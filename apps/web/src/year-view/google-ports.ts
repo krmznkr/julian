@@ -3,7 +3,7 @@
 // `provide` supplies the app services, which leaves each port an Effect with no
 // requirements that the year view can fork and interrupt. The app passes the
 // shared runtime's `provideApp`; tests pass a layer over a stubbed fetch.
-import { Effect } from "effect";
+import { Effect, Ref } from "effect";
 import { GoogleAuth } from "@julian/google/google-auth";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
 import type {
@@ -12,7 +12,11 @@ import type {
   YearViewLoadResult,
 } from "@/year-view/year-view-ports";
 import { saveSelectedCalendarIdsSync } from "@/lib/calendar-selection";
-import { loadCalendarYear } from "@/lib/effect/calendar-year";
+import {
+  loadCalendarSources,
+  loadCalendarYear,
+  type CalendarSources,
+} from "@/lib/effect/calendar-year";
 import type { AppServices } from "@/lib/effect/runtime";
 import { markSessionHint } from "@/lib/session";
 
@@ -26,16 +30,22 @@ const EMPTY_YEAR: YearViewLoadResult = {
 };
 
 export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
+  // Scrolling loads one year after another. They share the calendar list and the
+  // tasks, which are not per year, until a fresh load reads them again.
+  const known = Ref.makeUnsafe<CalendarSources | null>(null);
   return {
     // No dummy data: until Google Calendar is connected the view is empty and
     // the sidebar just offers the Connect button.
-    load: (year, columns) =>
+    load: (year, fresh) =>
       provide(
         Effect.gen(function* () {
           const auth = yield* GoogleAuth;
           if (!(yield* auth.isAuthenticated)) return EMPTY_YEAR;
           yield* Effect.sync(markSessionHint);
-          return yield* loadCalendarYear(year, columns);
+          const reused = fresh ? null : yield* Ref.get(known);
+          const sources = reused ?? (yield* loadCalendarSources);
+          yield* Ref.set(known, sources);
+          return yield* loadCalendarYear(year, sources);
         }),
       ),
     persistSelection: saveSelectedCalendarIdsSync,

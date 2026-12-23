@@ -32,7 +32,7 @@ test.use({ ...devices["Pixel 7"] });
 async function monthPlacement(page: Page, month: number) {
   return page.evaluate((index) => {
     const grid = document.querySelector<HTMLElement>("[data-year-grid-root]");
-    const column = grid?.querySelector<HTMLElement>(`[data-month-column="${index}"]`);
+    const column = grid?.querySelector<HTMLElement>(`[data-month-column="2026-${index}"]`);
     if (!grid || !column) return null;
     const visibleLeft = grid.getBoundingClientRect().left;
     const visibleRight = grid.getBoundingClientRect().left + grid.clientWidth;

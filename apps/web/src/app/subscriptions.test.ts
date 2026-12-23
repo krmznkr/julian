@@ -141,38 +141,49 @@ describe("keyMessage", () => {
 });
 
 describe("gridScroll", () => {
-  const scrollGrid = (scrollLeft: number, clientWidth: number, columnWidth?: string) => {
-    const root = mount(`<div data-year-grid-root></div>`).firstElementChild as HTMLElement;
-    if (columnWidth) root.style.setProperty("--month-col-width", columnWidth);
-    Object.defineProperty(root, "scrollLeft", { value: scrollLeft });
-    Object.defineProperty(root, "clientWidth", { value: clientWidth });
+  const box = (element: Element, rect: Partial<DOMRect>) =>
+    Object.defineProperty(element, "getBoundingClientRect", { value: () => rect });
+  // 1572 months, each 60px high or 300px wide, scrolled past `offset` pixels of them.
+  const scrollGrid = (layout: "rows" | "columns", offset: number, extent: number) => {
+    const root = mount(
+      `<div data-year-grid-root data-layout="${layout}"><p data-year-grid-header></p><p data-months="1572"></p></div>`,
+    ).firstElementChild as HTMLElement;
+    const rows = layout === "rows";
+    box(root, { left: 100, top: 50 });
+    box(root.firstElementChild!, { bottom: 70 });
+    box(root.lastElementChild!, {
+      left: 100 - offset,
+      top: 70 - offset,
+      width: 1572 * 300,
+      height: 1572 * 60,
+    });
+    // The header covers the first 20px of the rows.
+    Object.defineProperty(root, rows ? "clientHeight" : "clientWidth", {
+      value: rows ? extent + 20 : extent,
+    });
     return Option.getOrUndefined(fire(root, new Event("scroll"), gridScroll));
   };
 
-  it("reports the visible months with one column of overscan on each side", () => {
-    // 300px columns plus a 4px gap: scrolled past four columns, showing three.
-    expect(scrollGrid(4 * 304, 900, "300px")).toEqual(
-      expect.objectContaining({ _tag: "ScrolledGrid", first: 3, last: 8 }),
-    );
-  });
-
-  it("reaches past the loaded months, and falls back to the default column width", () => {
-    expect(scrollGrid(0, 600)).toMatchObject({ first: 0, last: 5 });
-    // Update clamps to the loaded columns and loads more once this passes them.
-    expect(scrollGrid(11 * 224, 2000)).toMatchObject({ first: 10, last: 21 });
-  });
-
-  it("reports the visible months from the scroll down when months are rows", () => {
-    const root = mount(
-      `<div data-year-grid-root data-layout="rows"><div data-month-column="0"></div></div>`,
-    ).firstElementChild as HTMLElement;
-    Object.defineProperty(root.firstElementChild!, "offsetHeight", { value: 60 });
-    Object.defineProperty(root, "clientHeight", { value: 700 });
-    Object.defineProperty(root, "scrollTop", { value: 200 });
-    expect(Option.getOrUndefined(fire(root, new Event("scroll"), gridScroll))).toMatchObject({
-      first: 2,
-      last: 16,
+  it("reports the rows on screen, below the header", () => {
+    expect(scrollGrid("rows", 60 * 672, 60 * 12)).toEqual({
+      _tag: "ScrolledGrid",
+      first: 672,
+      last: 683,
     });
+    expect(scrollGrid("rows", 60 * 672 + 30, 60 * 12)).toMatchObject({ first: 672, last: 684 });
+    // Slivers left by rounding do not count.
+    expect(scrollGrid("rows", 60 * 672 - 1, 60 * 12 + 2)).toMatchObject({ first: 672, last: 683 });
+  });
+
+  it("reports the columns on screen, and stays within the calendar", () => {
+    expect(scrollGrid("columns", 300 * 672 + 150, 600)).toMatchObject({ first: 672, last: 674 });
+    expect(scrollGrid("columns", -200, 600)).toMatchObject({ first: 0, last: 1 });
+    expect(scrollGrid("columns", 300 * 1571, 600)).toMatchObject({ first: 1571, last: 1571 });
+  });
+
+  it("reports nothing before the months have a size", () => {
+    const root = mount(`<div data-year-grid-root></div>`).firstElementChild!;
+    expect(fire(root, new Event("scroll"), gridScroll)).toEqual(Option.none());
   });
 
   it("ignores scrolling anywhere but the year grid", () => {

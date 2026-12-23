@@ -118,8 +118,8 @@ describe("the mounted application", () => {
     checks[3]!.focus();
     await press("/");
     expect(document.activeElement?.id).toBe("event-search");
-    await input("#event-search", "Sprint");
-    expect(document.querySelector("mark")?.textContent).toBe("Sprint");
+    await input("#event-search", "Sprint 14");
+    expect(document.querySelector("mark")?.textContent).toBe("Sprint 14");
     await press("Escape");
     expect(document.querySelector("mark")).toBeNull();
     await press("ArrowDown");

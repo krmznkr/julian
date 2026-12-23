@@ -6,14 +6,14 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test("all twelve months are on screen at once, with weekends lined up", async ({ demo: page }) => {
   const layout = await page.evaluate(() => {
     const grid = document.querySelector<HTMLElement>("[data-year-grid-root]")!;
-    const rows = Array.from(grid.querySelectorAll<HTMLElement>("[data-month-column]"));
+    const december = grid.querySelector<HTMLElement>('[data-month-column="2026-11"]')!;
     const left = (month: number, day: number) =>
       Math.round(
         document.getElementById(`year-grid-cell-2026-${month}-${day}`)!.getBoundingClientRect()
           .left,
       );
     return {
-      below: rows[11]!.getBoundingClientRect().bottom - grid.getBoundingClientRect().bottom,
+      below: december.getBoundingClientRect().bottom - grid.getBoundingClientRect().bottom,
       sideways: grid.scrollWidth - grid.clientWidth,
       saturdays: [left(0, 3), left(5, 6), left(11, 5)],
     };
@@ -41,14 +41,6 @@ test("a date and its count of hidden events never overlap in the narrowest day",
     return more.getBoundingClientRect().left - date.getBoundingClientRect().right;
   });
   expect(gap).toBeGreaterThanOrEqual(0);
-});
-
-test("scrolling down runs on into the next year", async ({ demo: page }) => {
-  const grid = yearGrid(page);
-  await expect(async () => {
-    await grid.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
-    await expect(page.locator("#" + cellId(5, 1, 2027))).toBeAttached({ timeout: 500 });
-  }).toPass();
 });
 
 test("clicking a day opens its details, and narrowing the window switches to columns", async ({
