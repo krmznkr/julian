@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/krmznkr/julian/compare/v0.12.1...v0.13.0) (2026-12-23)
+
+
+### Features
+
+* **web:** scroll endlessly through every year ([#162](https://github.com/krmznkr/julian/issues/162)) ([4e7108f](https://github.com/krmznkr/julian/commit/4e7108fa8d97ddfdb21021ebc8bcbaf167a42adc))
+
 ## [0.12.1](https://github.com/krmznkr/julian/compare/v0.12.0...v0.12.1) (2026-12-23)
 
 
