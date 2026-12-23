@@ -24,6 +24,5 @@ export const currentBuildInfo = (
     buildInputFromEnv(env, {
       baseVersion: readRootVersion(),
       commit: readGitCommit(),
-      date: new Date(),
     }),
   );

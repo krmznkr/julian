@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHARE_IMAGE, siteOrigin, withShareMeta, withTitle } from "./share";
+import { SHARE_IMAGE, withShareMeta, withTitle } from "./share";
 
 const page = `<head>
     <meta
@@ -12,15 +12,6 @@ const page = `<head>
 
 const content = (html: string, key: string) =>
   new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)" />`).exec(html)?.[1];
-
-describe("siteOrigin", () => {
-  it("points nightly builds at the nightly host and everything else at stable", () => {
-    expect(siteOrigin("nightly")).toBe("https://julian-nightly.krmznkr.com");
-    expect(siteOrigin("stable")).toBe("https://julian.krmznkr.com");
-    expect(siteOrigin("preview")).toBe("https://julian.krmznkr.com");
-    expect(siteOrigin("dev")).toBe("https://julian.krmznkr.com");
-  });
-});
 
 describe("withShareMeta", () => {
   const origin = "https://julian.krmznkr.com";
@@ -36,8 +27,8 @@ describe("withShareMeta", () => {
   });
 
   it("links an absolute, sized image on the build's origin", () => {
-    const html = withShareMeta(page, { origin: "https://julian-nightly.krmznkr.com" });
-    expect(content(html, "og:image")).toBe("https://julian-nightly.krmznkr.com/og-image.png");
+    const html = withShareMeta(page, { origin: "https://example.com" });
+    expect(content(html, "og:image")).toBe("https://example.com/og-image.png");
     expect(content(html, "og:image:type")).toBe("image/png");
     expect(content(html, "og:image:width")).toBe(String(SHARE_IMAGE.width));
     expect(content(html, "og:image:height")).toBe(String(SHARE_IMAGE.height));

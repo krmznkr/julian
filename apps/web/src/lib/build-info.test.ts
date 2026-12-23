@@ -11,10 +11,10 @@ describe("build info", () => {
     expect(buildLabel({ version: "1.4.0", channel: "stable", commit: "abc1234" })).toBe("v1.4.0");
     expect(
       buildLabel({
-        version: "1.5.0-nightly.20261015+abc1234",
-        channel: "nightly",
+        version: "1.4.0-dev+abc1234",
+        channel: "dev",
         commit: "abc1234",
       }),
-    ).toBe("v1.5.0-nightly.20261015+abc1234 (nightly)");
+    ).toBe("v1.4.0-dev+abc1234 (dev)");
   });
 });

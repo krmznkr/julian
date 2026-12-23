@@ -3,7 +3,6 @@
 // The browser posts a PKCE code (or a refresh token) here, and this module adds
 // the server-held client credentials and forwards the request to Google. The
 // secret therefore never ships in the browser bundle.
-import { isPreviewOrigin } from "@julian/security/preview-origin";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { WorkerEnv } from "./env";
@@ -14,12 +13,9 @@ const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
 // Only the app's own origins may call the proxy, so cross-site pages are
 // rejected before we ever talk to Google. Local dev servers are allowed only
-// on the dev channel, and PR preview origins only on preview versions. This is browser hygiene, not authentication: a non-browser
-// client can send any Origin it likes.
-const DEPLOYED_ORIGINS: ReadonlySet<string> = new Set([
-  "https://julian.krmznkr.com",
-  "https://julian-nightly.krmznkr.com",
-]);
+// on the dev channel. This is browser hygiene, not authentication: a
+// non-browser client can send any Origin it likes.
+const DEPLOYED_ORIGINS: ReadonlySet<string> = new Set(["https://julian.krmznkr.com"]);
 const LOCAL_ORIGINS: ReadonlySet<string> = new Set([
   "http://localhost:3000",
   "http://localhost:5173",
@@ -30,9 +26,7 @@ const LOCAL_ORIGINS: ReadonlySet<string> = new Set([
 ]);
 
 const isAllowedOrigin = (origin: string, channel: string): boolean =>
-  DEPLOYED_ORIGINS.has(origin) ||
-  (channel === "dev" && LOCAL_ORIGINS.has(origin)) ||
-  (channel === "preview" && isPreviewOrigin(origin));
+  DEPLOYED_ORIGINS.has(origin) || (channel === "dev" && LOCAL_ORIGINS.has(origin));
 
 // OAuth JSON bodies are tiny; anything larger is abuse or a bug.
 const MAX_OAUTH_BODY_BYTES = 4096;
