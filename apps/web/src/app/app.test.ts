@@ -297,14 +297,15 @@ describe("keyboard and dialog behavior", () => {
     ["ArrowRight", { shift: true }, "2026-03-17"],
     ["ArrowUp", { shift: true }, "2025-12-10"],
     ["ArrowDown", { alt: true }, "2026-04-10"],
-    ["ArrowRight", { alt: true }, "2027-03-10"],
+    ["PageDown", { shift: true }, "2027-03-10"],
+    ["PageUp", { shift: true }, "2025-03-10"],
   ] as const)("moves with %s %o where months are rows", (value, modifiers, date) =>
     expect(key(seed, value, modifiers).model.date).toBe(date),
   );
   it("mounts the whole year as rows, and keeps rows already scrolled to", () => {
     expect(key(seed, "ArrowDown").model).toMatchObject({ firstMonth: 0, lastMonth: 11 });
     expect(key({ ...seed, lastMonth: 16 }, "ArrowDown").model.lastMonth).toBe(16);
-    expect(key({ ...seed, lastMonth: 16 }, "ArrowRight", { alt: true }).model.lastMonth).toBe(11);
+    expect(key({ ...seed, lastMonth: 16 }, "PageDown", { shift: true }).model.lastMonth).toBe(11);
   });
   it("brings the active day back when the window swaps rows and columns", () => {
     const narrow = update(seed, Message.ChangedViewport({ width: 900 }));
@@ -343,7 +344,7 @@ describe("keyboard and dialog behavior", () => {
   });
   it("supports modifier navigation and day/month typeahead", () => {
     expect(key(columns, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
-    expect(key(seed, "ArrowRight", { alt: true }).model.year).toBe(2027);
+    expect(key(seed, "PageDown", { shift: true }).model.year).toBe(2027);
     const first = key(seed, "2").model;
     expect(key(first, "5").model.date).toBe("2026-03-25");
     expect(key(seed, "&", { shift: true, code: "Digit7" }).model.date).toBe("2026-07-10");
@@ -361,14 +362,15 @@ describe("keyboard and dialog behavior", () => {
     expect(key(seed, "n", { area: "input" }).model.dialog).toBe("none");
     expect(key(seed, "n").model.dialog).toBe("create");
     expect(key(seed, "?", { shift: true }).model.dialog).toBe("help");
-    expect(key(seed, "k", { mod: true }).model.dialog).toBe("commands");
+    expect(key(seed, "k").model.dialog).toBe("commands");
+    expect(key(action(seed, "help").model, "k").model.dialog).toBe("help");
     expect(key({ ...seed, query: "trip" }, "Escape", { area: "search" }).model.query).toBe("");
   });
   it("releases the modal drawer before focusing search or Commands", () => {
     const drawer = action({ ...seed, width: 390 }, "calendars").model;
     expect(drawer.dialog).toBe("calendars");
     expect(key(drawer, "/").model.dialog).toBe("none");
-    expect(key(drawer, "k", { mod: true }).model.dialog).toBe("commands");
+    expect(key(drawer, "k").model.dialog).toBe("commands");
     expect(update(drawer, Message.ChangedViewport({ width: 1000 })).model.dialog).toBe("none");
   });
   it("opens editing only for writable events", () => {

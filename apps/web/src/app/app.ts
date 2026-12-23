@@ -440,7 +440,8 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   if (area === "input") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "/")
     return { ...overlay(model, "none", EventSearch), model: { ...model, dialog: "none" } };
-  if (mod && lower === "k") return action(model, "commands");
+  if (lower === "k" && (model.dialog === "none" || model.dialog === "calendars"))
+    return action(model, "commands");
   if (model.dialog !== "none") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "Escape") return navigateTo(model, model.date, false);
   if (key === "?") return action(model, "help");
@@ -485,7 +486,7 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   });
   if (step) {
     // Month steps run on past December into the next year, as the grid does.
-    const month = new Date(model.year + step.yearDelta, cell.month + step.horizontalMonths, 1);
+    const month = new Date(model.year, cell.month + step.horizontalMonths, 1);
     const target = step.verticalDays
       ? addDays(parseDateInput(model.date), step.verticalDays)
       : new Date(
@@ -503,6 +504,8 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       ),
       false,
     );
+  if (shift && (key === "PageUp" || key === "PageDown"))
+    return action(model, key === "PageUp" ? "previous-year" : "next-year");
   if (key === "PageUp" || key === "PageDown")
     return navigateTo(
       model,

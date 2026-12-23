@@ -276,7 +276,7 @@ export const gridView = (model: Model, h: Builder) => {
           .attr("aria-label", `Calendar for ${model.year}`)
           .attr(
             "aria-keyshortcuts",
-            "ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space BracketLeft BracketRight Home End PageUp PageDown Escape QuestionMark N E R 0 1 2 3 4 5 6 7 8 9 Meta+Backspace",
+            "ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space BracketLeft BracketRight Home End PageUp PageDown Shift+PageUp Shift+PageDown Escape QuestionMark N E R K 0 1 2 3 4 5 6 7 8 9 Meta+Backspace",
           )
           .attr(
             "aria-activedescendant",

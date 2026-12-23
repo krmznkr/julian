@@ -41,8 +41,8 @@ describe("keyMessage", () => {
       mod: false,
       area: "grid",
     });
-    expect(key(document.body, { key: "k", code: "KeyK", metaKey: true })).toMatchObject({
-      key: "k",
+    expect(key(document.body, { key: "Backspace", metaKey: true })).toMatchObject({
+      key: "Backspace",
       mod: true,
     });
     expect(key(document.body, { key: "N", code: "KeyN", shiftKey: true })).toMatchObject({
@@ -53,6 +53,37 @@ describe("keyMessage", () => {
   it("accepts digits by key code from the top row and the keypad", () => {
     expect(key(document.body, { key: "3", code: "Digit3" })).toMatchObject({ key: "3" });
     expect(key(document.body, { key: "7", code: "Numpad7" })).toMatchObject({ key: "7" });
+  });
+
+  it.each([
+    ["Ctrl+R", { key: "r", ctrlKey: true }],
+    ["Ctrl+Shift+R", { key: "R", ctrlKey: true, shiftKey: true }],
+    ["Cmd+R", { key: "r", metaKey: true }],
+    ["Ctrl+S", { key: "s", ctrlKey: true }],
+    ["Ctrl+E", { key: "e", ctrlKey: true }],
+    ["Ctrl+K", { key: "k", ctrlKey: true }],
+    ["Ctrl+Shift+T", { key: "T", ctrlKey: true, shiftKey: true }],
+    ["Ctrl+1", { key: "1", code: "Digit1", ctrlKey: true }],
+    ["Alt+1", { key: "1", code: "Digit1", altKey: true }],
+    ["Alt+Left", { key: "ArrowLeft", altKey: true }],
+    ["Alt+Right", { key: "ArrowRight", altKey: true }],
+    ["Alt+Home", { key: "Home", altKey: true }],
+    ["Ctrl+PageDown", { key: "PageDown", ctrlKey: true }],
+    ["Cmd+[", { key: "[", metaKey: true }],
+    ["Cmd+Option+Left", { key: "ArrowLeft", metaKey: true, altKey: true }],
+    ["Cmd+Shift+Backspace", { key: "Backspace", metaKey: true, shiftKey: true }],
+    ["Shift+Escape", { key: "Escape", shiftKey: true }],
+  ] as const)("leaves %s to the browser", (_, init) => {
+    expect(key(document.body, init)).toBeUndefined();
+  });
+
+  it("keeps the chords browsers leave free, and symbols typed with AltGr or Option", () => {
+    expect(key(document.body, { key: "Backspace", ctrlKey: true })).toMatchObject({ mod: true });
+    expect(key(document.body, { key: "ArrowDown", altKey: true })).toMatchObject({ alt: true });
+    expect(key(document.body, { key: "[", ctrlKey: true, altKey: true })).toMatchObject({
+      key: "[",
+    });
+    expect(key(document.body, { key: "]", altKey: true })).toMatchObject({ key: "]" });
   });
 
   it("ignores keys without a shortcut, composition and handled events", () => {

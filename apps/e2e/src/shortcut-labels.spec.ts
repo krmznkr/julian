@@ -8,9 +8,9 @@ import { expect, test, TODAY, waitForGrid } from "./fixtures";
  * Windows browser.
  */
 const PLATFORMS = [
-  { name: "Linux", platform: "Linux x86_64", palette: "Ctrl K", remove: "Ctrl Backspace" },
-  { name: "Windows", platform: "Win32", palette: "Ctrl K", remove: "Ctrl Backspace" },
-  { name: "macOS", platform: "MacIntel", palette: "⌘K", remove: "⌘⌫" },
+  { name: "Linux", platform: "Linux x86_64", remove: "Ctrl Backspace" },
+  { name: "Windows", platform: "Win32", remove: "Ctrl Backspace" },
+  { name: "macOS", platform: "MacIntel", remove: "⌘⌫" },
 ] as const;
 
 async function openDemoAs(page: Page, platform: string) {
@@ -31,33 +31,22 @@ function keysFor(page: Page, action: string) {
     .getByRole("term");
 }
 
-for (const { name, platform, palette, remove } of PLATFORMS) {
+for (const { name, platform, remove } of PLATFORMS) {
   test(`shortcut help names the ${name} modifier keys`, async ({ page }) => {
     await openDemoAs(page, platform);
-    const modifier = palette.startsWith("⌘") ? "⌘" : "Ctrl";
+    const modifier = remove.startsWith("⌘") ? "⌘" : "Ctrl";
 
-    await expect(page.getByRole("button", { name: /^Commands/ })).toHaveText(
-      `Commands${modifier}K`,
-    );
+    await expect(page.getByRole("button", { name: /^Commands/ })).toHaveText("CommandsK");
 
     await page.keyboard.press("Shift+Slash");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(help).toBeVisible();
-    await expect(keysFor(page, "Open command palette")).toHaveText(palette);
+    await expect(keysFor(page, "Open command palette")).toHaveText("K");
     await expect(keysFor(page, "Delete the selected event (in day details)")).toHaveText(remove);
     await expect(
       help.getByRole("term").filter({ hasText: modifier === "⌘" ? "Ctrl" : "⌘" }),
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(help).toBeHidden();
-
-    // The labels changed, the bindings did not: both chords open Commands.
-    for (const chord of ["Control+k", "Meta+k"]) {
-      await page.keyboard.press(chord);
-      const commands = page.getByRole("dialog", { name: "Commands" });
-      await expect(commands).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(commands).toBeHidden();
-    }
   });
 }

@@ -73,3 +73,24 @@ test("? opens the keyboard shortcuts dialog", async ({ demo: page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("browser shortcuts reach the browser, and K opens Commands", async ({ demo: page }) => {
+  const grid = yearGrid(page);
+  await grid.focus();
+  // The page sees each key last, after the app has had its turn.
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => {
+      document.body.dataset.taken = String(event.defaultPrevented);
+      event.preventDefault();
+    });
+  });
+  for (const chord of ["Control+r", "Control+s", "Control+k", "Control+1", "Alt+ArrowLeft"]) {
+    await page.keyboard.press(chord);
+    await expect(page.locator("body"), chord).toHaveAttribute("data-taken", "false");
+    await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 10));
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await page.keyboard.press("k");
+  await expect(page.locator("body")).toHaveAttribute("data-taken", "true");
+  await expect(page.getByRole("dialog", { name: "Commands" })).toBeVisible();
+});

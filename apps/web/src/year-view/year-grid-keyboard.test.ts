@@ -8,7 +8,6 @@ import {
   isActivationKey,
   isAppChromeTarget,
   lastDayOfMonth,
-  modKeyLabel,
   moveCellByDays,
   moveCellByMonths,
   resolveDayTypeaheadInput,
@@ -36,19 +35,13 @@ describe("year-grid keyboard helpers", () => {
     expect(resolveArrowMoveStep({ key: "ArrowDown", shiftKey: true, altKey: false })).toEqual({
       verticalDays: 7,
       horizontalMonths: 0,
-      yearDelta: 0,
     });
-    expect(resolveArrowMoveStep({ key: "ArrowRight", altKey: true, shiftKey: false })).toEqual({
+    expect(resolveArrowMoveStep({ key: "ArrowDown", altKey: true, shiftKey: false })).toEqual({
       verticalDays: 0,
-      horizontalMonths: 0,
-      yearDelta: 1,
+      horizontalMonths: 1,
     });
     expect(
-      applyArrowMoveStep(
-        { month: 0, day: 10 },
-        { verticalDays: 7, horizontalMonths: 0, yearDelta: 0 },
-        2026,
-      ),
+      applyArrowMoveStep({ month: 0, day: 10 }, { verticalDays: 7, horizontalMonths: 0 }, 2026),
     ).toEqual({
       month: 0,
       day: 17,
@@ -173,26 +166,12 @@ describe("platform shortcut labels", () => {
   const keysFor = (platform: string, action: string) =>
     yearGridShortcuts(platform).find((entry) => entry.action === action)?.keys;
 
-  it.each([
-    ["Linux x86_64", "Ctrl"],
-    ["Linux armv81", "Ctrl"],
-    ["Win32", "Ctrl"],
-    ["", "Ctrl"],
-    ["MacIntel", "⌘"],
-    ["iPhone", "⌘"],
-    ["iPad", "⌘"],
-  ])("labels the modifier on %j as %s", (platform, label) => {
-    expect(modKeyLabel(platform)).toBe(label);
-  });
-
-  it.each(["Linux x86_64", "Win32"])("names Ctrl, never ⌘, on %s", (platform) => {
-    expect(keysFor(platform, "Open command palette")).toBe("Ctrl K");
+  it.each(["Linux x86_64", "Linux armv81", "Win32"])("names Ctrl, never ⌘, on %s", (platform) => {
     expect(keysFor(platform, "Delete the selected event (in day details)")).toBe("Ctrl Backspace");
     expect(yearGridShortcuts(platform).some((entry) => entry.keys.includes("⌘"))).toBe(false);
   });
 
-  it.each(["MacIntel", "iPhone"])("keeps the Command glyphs on %s", (platform) => {
-    expect(keysFor(platform, "Open command palette")).toBe("⌘K");
+  it.each(["MacIntel", "iPhone", "iPad"])("keeps the Command glyphs on %s", (platform) => {
     expect(keysFor(platform, "Delete the selected event (in day details)")).toBe("⌘⌫");
     expect(yearGridShortcuts(platform).some((entry) => entry.keys.includes("Ctrl"))).toBe(false);
   });
@@ -217,7 +196,8 @@ describe("platform shortcut labels", () => {
   it("falls back to Ctrl labels without a navigator", () => {
     vi.stubGlobal("navigator", undefined);
     expect(currentPlatform()).toBe("");
-    expect(modKeyLabel(currentPlatform())).toBe("Ctrl");
-    expect(keysFor(currentPlatform(), "Open command palette")).toBe("Ctrl K");
+    expect(keysFor(currentPlatform(), "Delete the selected event (in day details)")).toBe(
+      "Ctrl Backspace",
+    );
   });
 });

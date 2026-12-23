@@ -253,7 +253,7 @@ displayed year cannot replace the current year's data.
 ### Keyboard, dialogs and display
 
 The year grid remains a focusable application with an active-descendant date.
-Keyboard navigation, typeahead, search and commands dispatch Messages. Text inputs retain their own keys, and checkbox controls keep global
+Keyboard navigation, typeahead, search and commands dispatch Messages. Text inputs retain their own keys, chords with Ctrl, Command or Alt stay with the browser (`isBrowserShortcut` in `app/subscriptions.ts` lists the exceptions), and checkbox controls keep global
 shortcuts available. The modal calendars drawer is the same `<dialog>`, shown
 with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details

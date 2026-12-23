@@ -30,8 +30,20 @@ const keys = new Set([
   "s",
   "k",
 ]);
+// Characters some keyboards type with AltGr or Option, such as [ on a German one.
+const typedWithAlt = new Set(["[", "]", "/", "?"]);
+// Ctrl, Command and Alt chords belong to the browser: reload, find, tabs, history.
+// Taking one would also cancel it, so the app keeps only the few browsers leave free.
+const isBrowserShortcut = (event: KeyboardEvent) => {
+  const mod = event.ctrlKey || event.metaKey;
+  // Chrome's task manager.
+  if (event.key === "Escape") return mod || event.altKey || event.shiftKey;
+  if (event.altKey && !event.metaKey && typedWithAlt.has(event.key)) return false;
+  if (mod) return event.altKey || event.shiftKey || event.key !== "Backspace";
+  return event.altKey && event.key !== "ArrowUp" && event.key !== "ArrowDown";
+};
 export const keyMessage = (event: KeyboardEvent): Option.Option<Message> => {
-  if (event.isComposing || event.defaultPrevented) return Option.none();
+  if (event.isComposing || event.defaultPrevented || isBrowserShortcut(event)) return Option.none();
   const target = event.target instanceof HTMLElement ? event.target : null;
   const typing = target?.matches(
     "input:not([type='checkbox']):not([type='radio']):not([type='button']), textarea, select, [contenteditable='true']",

@@ -151,14 +151,14 @@ describe("the mounted application", () => {
   });
 
   it("changes appearance and hands off between Commands and shortcut help", async () => {
-    await press("k", { ctrlKey: true });
+    await press("k");
     await input("#command-search", "keyboard");
     await press("Enter");
     expect(document.querySelector("#app-dialog")?.getAttribute("aria-label")).toBe(
       "Keyboard shortcuts",
     );
     await click("#dialog-close");
-    await press("k", { metaKey: true });
+    await press("k");
     await input("#command-search", "Settings");
     await press("Enter");
     const font = document.querySelector<HTMLSelectElement>("#font-size")!;
