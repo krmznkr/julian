@@ -249,9 +249,13 @@ list of events, so a write applies wherever the visitor has scrolled since.
 ### Keyboard, dialogs and display
 
 The year grid remains a focusable application with an active-descendant date.
-Arrows move the active day, and modifiers change how far: Shift by a week or three
-months, Alt with up and down to the previous or next event (`stepEvent` in
-`app/app.ts`), Shift+Alt by a year. Commands use the first letter of their name.
+Arrows move the active day, and modifiers change how far: Alt with up and down
+to the previous or next event (`stepEvent` in `app/app.ts`), Shift+Alt by a week
+sideways or a year up and down. Shift alone selects days: `rangeStart` in the Model
+is where the selection began and `date` its moving end (`selectedDays` orders them).
+Shift+Home, Shift+End and Shift+click extend it too, and any other move or Escape
+clears it. The New event form starts from the selection, and its Last day field
+gives phones the same reach. Commands use the first letter of their name.
 Keyboard navigation, typeahead, search and commands dispatch Messages. Text inputs retain their own keys, chords with Ctrl, Command or Alt stay with the browser (`isBrowserShortcut` in `app/subscriptions.ts` lists the exceptions), and checkbox controls keep global
 shortcuts available. The modal calendars panel is the same `<dialog>`, shown
 with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
@@ -272,7 +276,7 @@ edge and the active day's month are mounted.
 - **The active day.** `date` stays put while it is on screen. When scrolling rests
   with it out of view, `SettledScroll` moves it to the same month and day in the
   year in view and replaces the link, so keys, new events and a reload act on what
-  is on screen. Open day details hold it in place.
+  is on screen. Open day details or a selection hold it in place.
 - **Loading.** Events load by calendar year, one year at a time: those on screen,
   then one ahead on each side (`loadMissing` in `app/app.ts`). A load that
   scrolling asks for waits 150 ms, so years a fast scroll only passes are never

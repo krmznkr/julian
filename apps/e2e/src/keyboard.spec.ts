@@ -69,15 +69,43 @@ test("Enter opens day details and Escape closes them", async ({ demo: page }) =>
 
 test("modifiers change how far the arrows go", async ({ demo: page }) => {
   const grid = yearGrid(page);
-  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+Alt+ArrowRight");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 17));
-  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Shift+Alt+ArrowLeft");
   await page.keyboard.press("Alt+ArrowDown");
   await expect(grid).not.toHaveAttribute("aria-activedescendant", cellId(2, 10));
   await page.keyboard.press("Alt+ArrowUp");
   await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 10));
   await page.keyboard.press("Shift+Alt+ArrowDown");
   await expect(page).toHaveURL(new RegExp(`/demo/${YEAR + 1}\\?month=3&day=10`));
+});
+
+test("Shift+arrows select days, and N creates an event over them", async ({ demo: page }) => {
+  const grid = yearGrid(page);
+  const selection = page.locator("[data-selected-days]");
+  // Pressed as fast as the browser takes them, as a held key is.
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press("Shift+ArrowRight");
+  await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 14));
+  await expect(selection).toHaveAttribute("data-selected-days", "10-14");
+  await expect(page.getByText(`March 10 – March 14, ${YEAR}, 5 days selected`)).toBeAttached();
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(selection).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(selection).toHaveCount(0);
+
+  await page.locator(`#${cellId(3, 16)}`).click({ modifiers: ["Shift"], position: { x: 4, y: 4 } });
+  await expect(selection).toHaveAttribute("data-selected-days", "14-16");
+  await page.keyboard.press("n");
+  const create = page.getByRole("dialog", { name: "New event" });
+  await expect(create.getByLabel("Last day")).toHaveValue(`${YEAR}-04-16`);
+  await page.keyboard.type("Trip");
+  await page.keyboard.press("Enter");
+  await expect(create).toBeHidden();
+  await expect(selection).toHaveCount(0);
+  await expect(grid.getByRole("button", { name: "Trip", exact: true })).toHaveAttribute(
+    "title",
+    /Apr 14.*Apr 16/,
+  );
 });
 
 test("left and right turn to the day beside the open one", async ({ demo: page }) => {

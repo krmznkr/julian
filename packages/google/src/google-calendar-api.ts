@@ -38,9 +38,10 @@ export interface GoogleCalendarApiShape {
     startDate: Date,
     endDate: Date,
   ) => Effect.Effect<ReadonlyArray<NormalizedEvent>, GoogleApiFailure>;
+  /** Creates an all-day event from `date` to `lastDate`, both included; one day without it. */
   readonly createEvent: (
     calendar: Pick<CalendarSummary, "id" | "summary" | "backgroundColor">,
-    input: { readonly title: string; readonly date: string },
+    input: { readonly title: string; readonly date: string; readonly lastDate?: string },
   ) => Effect.Effect<CalendarEvent, GoogleApiFailure>;
   readonly updateEvent: (
     calendarId: string,
@@ -166,21 +167,22 @@ export const googleCalendarApiLayer: Layer.Layer<GoogleCalendarApi, never, Googl
         "GoogleCalendar.createEvent",
       )(function* (
         calendar: Pick<CalendarSummary, "id" | "summary" | "backgroundColor">,
-        input: { readonly title: string; readonly date: string },
+        input: { readonly title: string; readonly date: string; readonly lastDate?: string },
       ) {
         // Reject a malformed date locally. Without this, `Number` yields NaN,
         // the end date becomes "NaN-NaN-NaN", and the user sees a generic
         // Google 400 instead of a clear local failure.
-        const parsed = parseIsoDate(input.date);
-        if (parsed === undefined) {
+        const lastDate = input.lastDate ?? input.date;
+        const invalid = [input.date, lastDate].find((date) => parseIsoDate(date) === undefined);
+        if (invalid !== undefined || lastDate < input.date) {
           return yield* new GoogleApiError({
             operation: "GoogleCalendar.createEvent",
-            message: `Invalid event date: ${input.date}`,
+            message: `Invalid event date: ${invalid ?? lastDate}`,
             status: undefined,
             cause: undefined,
           });
         }
-        const endDate = dayAfter(input.date);
+        const endDate = dayAfter(lastDate);
 
         const request = HttpClientRequest.post(
           `${CALENDAR_BASE}/calendars/${encodeURIComponent(calendar.id)}/events`,

@@ -65,6 +65,8 @@ export const Model = Schema.Struct({
   year: Schema.Finite,
   date: Schema.String,
   today: Schema.String,
+  // Where a selection of several days began; it runs to `date`. Null with one day active.
+  rangeStart: Schema.NullOr(Schema.String),
   details: Schema.Boolean,
   selectedKey: Schema.NullOr(Schema.String),
   calendars: Schema.Array(Calendar),
@@ -85,6 +87,7 @@ export const Model = Schema.Struct({
   dialogError: Schema.NullOr(Schema.String),
   busy: Schema.Boolean,
   titleInput: Schema.String,
+  // The date field of the open dialog: a start date, a date to go to, or a last day.
   moveDate: Schema.String,
   yearInput: Schema.String,
   query: Schema.String,
@@ -176,6 +179,8 @@ export const Message = UiSchema.TaggedEnum({
   },
   SubmittedYear: {},
   ClickedDate: { date: Schema.String },
+  // Shift+click: select every day from the active one to this one.
+  SelectedThrough: { date: Schema.String },
   ClickedEvent: { key: Schema.String },
   SelectedEvent: { key: Schema.String },
   ClickedCalendar: { id: Schema.String },
@@ -238,6 +243,11 @@ export const isLoading = (model: Model) =>
     (year) => !model.loadedYears.includes(year) && !model.failedYears.includes(year),
   );
 export const visibleYearEventCount = (model: Model) => eventsInYear(model, model.year).length;
+/** The selected days in order: the active day alone, or every day of a selection. */
+export const selectedDays = ({ date, rangeStart }: Pick<Model, "date" | "rangeStart">) => {
+  const start = rangeStart ?? date;
+  return start < date ? { first: start, last: date } : { first: date, last: start };
+};
 export const eventsForDate = (model: Model): readonly Event[] => {
   const day = parseDateInput(model.date).getDate();
   const month = monthAt(model, dateColumn(model.date));
@@ -269,6 +279,7 @@ export const initialModel = (href = ""): Model => ({
   year: 2026,
   date: "2026-01-01",
   today: "2026-01-01",
+  rangeStart: null,
   details: false,
   selectedKey: null,
   calendars: [],

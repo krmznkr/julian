@@ -25,11 +25,12 @@ The signed-in calendar and demo share one Model, update function and view.
   month with weekends lined up. Phones and print show one column per month.
 - **Endless scrolling:** scroll back or on through the years, from 1970 to 2100;
   events load as you go, and the year buttons jump from wherever you are
-- **Keyboard first:** arrows move by day and month, Shift+arrows by a week or
-  three months, Alt+↑/↓ to the next event; type a day or month number, `/` to
+- **Keyboard first:** arrows move by day and month, Alt+↑/↓ to the next event,
+  Shift+Alt+arrows by a week or year; Shift+arrows select several days and `N` creates an event on
+  them; type a day or month number, `/` to
   search, `C` for calendars, `K` for commands, `?` for every shortcut. Browser shortcuts such as
   Ctrl+R and Alt+← keep working.
-- **Edit in place:** create, rename, delete, and drag an event to another day,
+- **Edit in place:** create events of one or more days, rename, delete, and drag an event to another day,
   with an optimistic update that rolls back if Google rejects it.
 - **Readable URLs:** `/2026`, `/2026/03`, and a shareable `/demo/2026`.
 - **Phones and print:** a touch layout and a one-page landscape print style.

@@ -86,14 +86,16 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
     event: Schema.NullOr(Event),
     calendar: Schema.NullOr(Calendar),
     title: Schema.String,
+    // The days a new event covers, both included.
     date: Schema.String,
+    lastDate: Schema.String,
   },
   success: Message,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const ports = yield* CalendarPorts;
-      return ({ demo, operation, event, calendar, title, date }) =>
+      return ({ demo, operation, event, calendar, title, date, lastDate }) =>
         Effect.gen(function* () {
           const api = ports.api(demo);
           if (operation === "create") {
@@ -101,7 +103,7 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
               return yield* new CalendarFailure({
                 message: "Connect a writable calendar to create events.",
               });
-            const created = yield* api.createEvent(calendar, { title, date });
+            const created = yield* api.createEvent(calendar, { title, date, lastDate });
             return Message.SucceededMutation({ operation, event: created, key: null, title });
           }
           if (!event) return yield* new CalendarFailure({ message: "Choose an event first." });
