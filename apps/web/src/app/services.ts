@@ -148,7 +148,7 @@ export const browserPortsLayer = Layer.effect(
           calendarColor: calendar.backgroundColor,
           title: input.title,
           start: input.date,
-          end: toDateInputValue(addDays(parseDateInput(input.date), 1)),
+          end: toDateInputValue(addDays(parseDateInput(input.lastDate ?? input.date), 1)),
           allDay: true,
           isTimed: false,
         };

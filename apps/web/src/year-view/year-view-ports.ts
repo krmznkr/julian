@@ -56,9 +56,10 @@ export type YearViewDataSource = {
 
 /** How the year view creates, renames and removes events. */
 export type YearViewEventApi = {
+  /** Creates an all-day event from `date` to `lastDate`, both included; one day without it. */
   readonly createEvent: (
     calendar: Pick<CalendarSummary, "id" | "summary" | "backgroundColor">,
-    input: { title: string; date: string },
+    input: { title: string; date: string; lastDate?: string },
   ) => Effect.Effect<CalendarEvent, YearViewFailure>;
   readonly updateEvent: (
     calendarId: string,

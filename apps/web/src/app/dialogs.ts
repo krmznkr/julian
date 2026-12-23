@@ -28,12 +28,12 @@ import {
   canModify,
   eventKey,
   eventsForDate,
+  selectedDays,
   selectedEvent,
-  usesRows,
   type Event,
   type Model,
 } from "./model";
-import { act, dateLabel, type Builder, type Content } from "./html";
+import { act, dateLabel, daysLabel, type Builder, type Content } from "./html";
 import { calendarsPanel } from "./calendars-panel";
 import { commandMatches } from "./command-palette";
 import { CommandSearch, ConfirmDelete, DialogClose, EventTitle, MoveDate } from "./refs";
@@ -356,8 +356,9 @@ const eventForm = (model: Model, h: Builder) => {
   const calendarName = create
     ? (getDefaultWritableCalendar(model.calendars)?.summary ?? null)
     : (target?.calendarSummary ?? null);
+  const { first } = selectedDays(model);
   const dateText = create
-    ? `${dateLabel(model.date)}, ${model.date.slice(0, 4)}`
+    ? daysLabel(first, model.moveDate > first ? model.moveDate : first)
     : target
       ? formatDateRange(target)
       : "";
@@ -380,6 +381,20 @@ const eventForm = (model: Model, h: Builder) => {
         .disabled(model.busy)
         .class(inputClass())
         .on("input", ({ value }) => Message.ChangedField({ field: "titleInput", value })),
+      create &&
+        h.label
+          .attr("for", "event-last-day")
+          .class("mt-4 grid gap-1.5 text-sm font-medium")
+          .children(
+            "Last day",
+            h.input
+              .id("event-last-day")
+              .attrs({ type: "date", required: "", min: first, max: "2100-12-31" })
+              .value(model.moveDate)
+              .disabled(model.busy)
+              .class(inputClass())
+              .on("input", ({ value }) => Message.ChangedField({ field: "moveDate", value })),
+          ),
       create &&
         calendarName === null &&
         h.p
@@ -491,7 +506,7 @@ const helpBody = (model: Model, h: Builder) => [
   h.dl
     .class("grid max-h-[min(78vh,40rem)] gap-x-8 gap-y-2.5 overflow-y-auto sm:grid-cols-2")
     .children(
-      yearGridShortcuts(model.platform, usesRows(model)).map((shortcut) =>
+      yearGridShortcuts(model.platform).map((shortcut) =>
         h.div
           .class("grid grid-cols-[8.5rem_1fr] items-baseline gap-3 text-sm")
           .children(

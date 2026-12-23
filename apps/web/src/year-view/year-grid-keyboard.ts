@@ -56,28 +56,19 @@ export function arrowForLayout(key: string, rows: boolean) {
   return rows ? (ACROSS[key] ?? key) : key;
 }
 
-export function resolveArrowMoveStep(
-  event: Pick<KeyboardEvent, "key" | "shiftKey">,
-): ArrowMoveStep | null {
-  const isVertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-  const isHorizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
-  if (!isVertical && !isHorizontal) return null;
-
-  const direction = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
-
-  if (event.shiftKey && isVertical) {
-    return { verticalDays: direction * 7, horizontalMonths: 0 };
+export function resolveArrowMoveStep(key: string): ArrowMoveStep | null {
+  switch (key) {
+    case "ArrowUp":
+      return { verticalDays: -1, horizontalMonths: 0 };
+    case "ArrowDown":
+      return { verticalDays: 1, horizontalMonths: 0 };
+    case "ArrowLeft":
+      return { verticalDays: 0, horizontalMonths: -1 };
+    case "ArrowRight":
+      return { verticalDays: 0, horizontalMonths: 1 };
+    default:
+      return null;
   }
-
-  if (event.shiftKey && isHorizontal) {
-    return { verticalDays: 0, horizontalMonths: direction * 3 };
-  }
-
-  if (isVertical) {
-    return { verticalDays: direction, horizontalMonths: 0 };
-  }
-
-  return { verticalDays: 0, horizontalMonths: direction };
 }
 
 export function applyArrowMoveStep(
@@ -176,16 +167,17 @@ function isMacPlatform(platform: string) {
 /**
  * Rows of the keyboard shortcuts dialog. Labels only: the handlers accept
  * both Ctrl and Meta on every platform, so `platform` just picks the names
- * people see on their keyboard. `rows` says whether months are rows of days.
+ * people see on their keyboard.
  */
-export function yearGridShortcuts(platform: string, rows = false) {
+export function yearGridShortcuts(platform: string) {
   const mac = isMacPlatform(platform);
   const alt = mac ? "Option" : "Alt";
   return [
     { keys: "↑ ↓ ← →", action: "Move by day and month" },
-    { keys: rows ? "Shift ← →" : "Shift ↑ ↓", action: "Move one week" },
-    { keys: rows ? "Shift ↑ ↓" : "Shift ← →", action: "Move three months" },
+    { keys: "Shift ↑ ↓ ← →", action: "Select several days (then N for an event)" },
+    { keys: "Shift Home / End", action: "Select to the first / last day of month" },
     { keys: `${alt} ↑ ↓`, action: "Previous / next event" },
+    { keys: `Shift ${alt} ← →`, action: "Move one week" },
     { keys: `Shift ${alt} ↑ ↓`, action: "Move one year" },
     { keys: "Home / End", action: "First / last day of month" },
     { keys: "1-31", action: "Jump to day in active month" },
@@ -196,8 +188,8 @@ export function yearGridShortcuts(platform: string, rows = false) {
     { keys: "Space", action: "Toggle day details" },
     { keys: "↑ ↓", action: "Choose an event (in day details)" },
     { keys: "← →", action: "Previous / next day (in day details)" },
-    { keys: "Escape", action: "Close day details" },
-    { keys: "N", action: "Create an event on the active day" },
+    { keys: "Escape", action: "Close day details, or clear selected days" },
+    { keys: "N", action: "Create an event on the active or selected days" },
     { keys: "E", action: "Edit the selected event (in day details)" },
     { keys: "M", action: "Move the selected all-day event to another day (in day details)" },
     {

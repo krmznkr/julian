@@ -80,6 +80,11 @@ describe("keyMessage", () => {
   it("keeps the chords browsers leave free, and symbols typed with AltGr or Option", () => {
     expect(key(document.body, { key: "Backspace", ctrlKey: true })).toMatchObject({ mod: true });
     expect(key(document.body, { key: "ArrowDown", altKey: true })).toMatchObject({ alt: true });
+    expect(key(document.body, { key: "ArrowLeft", altKey: true, shiftKey: true })).toMatchObject({
+      key: "ArrowLeft",
+      shift: true,
+      alt: true,
+    });
     expect(key(document.body, { key: "ArrowUp", altKey: true, shiftKey: true })).toMatchObject({
       alt: true,
       shift: true,

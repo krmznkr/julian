@@ -40,7 +40,9 @@ const isBrowserShortcut = (event: KeyboardEvent) => {
   if (event.key === "Escape") return mod || event.altKey || event.shiftKey;
   if (event.altKey && !event.metaKey && typedWithAlt.has(event.key)) return false;
   if (mod) return event.altKey || event.shiftKey || event.key !== "Backspace";
-  return event.altKey && event.key !== "ArrowUp" && event.key !== "ArrowDown";
+  if (!event.altKey || event.key === "ArrowUp" || event.key === "ArrowDown") return false;
+  // Alt+Left and Alt+Right are Back and Forward; with Shift they are free.
+  return !(event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight"));
 };
 export const keyMessage = (event: KeyboardEvent): Option.Option<Message> => {
   if (event.isComposing || event.defaultPrevented || isBrowserShortcut(event)) return Option.none();

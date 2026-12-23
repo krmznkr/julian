@@ -123,13 +123,13 @@ describe("the mounted application", () => {
     await press("Escape");
     expect(document.querySelector("mark")).toBeNull();
     await press("ArrowDown");
-    await press("ArrowRight", { shiftKey: true });
+    await press("ArrowRight");
     await press("1", { code: "Digit1" });
     await vi.advanceTimersByTimeAsync(500);
     await frames();
     expect(
       document.querySelector('[role="application"]')?.getAttribute("aria-activedescendant"),
-    ).toContain("-5-1");
+    ).toContain("-3-1");
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
     window.dispatchEvent(new Event("resize"));
     await frames();

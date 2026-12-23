@@ -400,6 +400,25 @@ describe("GoogleCalendarApi.createEvent", () => {
     }),
   );
 
+  it.effect("creates an event over several days, with Google's exclusive end", () =>
+    Effect.gen(function* () {
+      const env = yield* withEnv({
+        storage: validToken,
+        responses: [() => TestEnv.jsonResponse({ id: "e1" })],
+      });
+      const create = (lastDate: string) =>
+        Effect.flatMap(GoogleCalendarApi, (calendar) =>
+          calendar.createEvent(
+            { id: "c1", summary: "C" },
+            { title: "Trip", date: "2026-12-30", lastDate },
+          ),
+        ).pipe(Effect.provide(env.layer));
+      expect(yield* create("2027-01-02")).toMatchObject({ start: "2026-12-30", end: "2027-01-03" });
+      expect((yield* Effect.flip(create("2026-12-29"))).message).toContain("Invalid event date");
+      expect(yield* Ref.get(env.fetch.requests)).toHaveLength(1);
+    }),
+  );
+
   it.effect("does not retry event creation after a server failure", () =>
     Effect.gen(function* () {
       const env = yield* withEnv({

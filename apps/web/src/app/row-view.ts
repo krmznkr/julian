@@ -72,7 +72,9 @@ const rowCell = (
         isFocused && "bg-[var(--accent-brand)]/12",
       ),
     )
-    .on("click", Message.ClickedDate({ date }))
+    .on("click", ({ shift }) =>
+      shift ? Message.SelectedThrough({ date }) : Message.ClickedDate({ date }),
+    )
     .children(
       h.span
         .class(
@@ -104,6 +106,8 @@ export const monthRow = (
   column: number,
   month: GridMonth,
   focusedDay: number | null,
+  firstSelected: number | null,
+  lastSelected: number | null,
   isOpen: boolean,
   todayDay: number | null,
   dayWidth: number,
@@ -188,6 +192,19 @@ export const monthRow = (
                   ? [rowEventChip({ calendars, query }, placement, offset, event, h)]
                   : [];
               }),
+              firstSelected !== null &&
+                lastSelected !== null &&
+                h.div
+                  .key("selected-days")
+                  .attr("data-selected-days", `${firstSelected}-${lastSelected}`)
+                  .class(
+                    "pointer-events-none z-10 rounded-[3px] bg-[var(--accent-brand)]/15 ring-1 ring-[var(--accent-brand)] ring-inset",
+                  )
+                  .style({
+                    gridColumn: `${offset + firstSelected} / ${offset + lastSelected + 1}`,
+                    gridRow: "1 / -1",
+                  })
+                  .attr("aria-hidden", "true"),
               // Above the chips, which would hide an outline on the cell.
               focusedDay !== null &&
                 h.div

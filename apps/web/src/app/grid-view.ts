@@ -1,9 +1,17 @@
-import { CALENDAR_COLUMNS, columnOf, isWeekend, toDateInputValue } from "@julian/domain";
-import { cellDomId } from "@/year-view/year-grid-keyboard";
+import {
+  CALENDAR_COLUMNS,
+  columnMonth,
+  columnOf,
+  durationInDays,
+  isWeekend,
+  parseDateInput,
+  toDateInputValue,
+} from "@julian/domain";
+import { cellDomId, daysInMonth } from "@/year-view/year-grid-keyboard";
 import { chipPlacements } from "@/year-view/month-grid-layout";
 import { cn } from "@/lib/utils";
-import { Message, dateColumn, usesRows, type Model } from "./model";
-import { dateLabel, monthName, type Builder } from "./html";
+import { Message, dateColumn, selectedDays, usesRows, type Model } from "./model";
+import { daysLabel, monthName, type Builder } from "./html";
 import { EVENT_DRAG_TYPE, eventChip } from "./event-chip";
 import { YearApplication } from "./refs";
 import { monthRow, rowDayWidth, weekdayHeader } from "./row-view";
@@ -57,7 +65,9 @@ const dayCell = (
   return exists
     ? cell
         .id(cellDomId(year, month, day))
-        .on("click", Message.ClickedDate({ date }))
+        .on("click", ({ shift }) =>
+          shift ? Message.SelectedThrough({ date }) : Message.ClickedDate({ date }),
+        )
         .children(
           h.span
             .class(
@@ -88,13 +98,15 @@ const monthColumn = (
   column: number,
   month: GridMonth,
   focusedDay: number | null,
+  firstSelected: number | null,
+  lastSelected: number | null,
   isOpen: boolean,
   todayDay: number | null,
   calendars: Model["calendars"],
   query: string,
   position: number,
 ) => {
-  const daysInMonth = new Date(month.year, month.month + 1, 0).getDate();
+  const monthDays = daysInMonth(month.year, month.month);
   const bars = chipPlacements(month.segments).flatMap((placement) => {
     const event = month.events.get(placement.segment.id);
     return event ? [{ placement, event }] : [];
@@ -115,7 +127,7 @@ const monthColumn = (
       .on("drop", ({ data, y }) => {
         const key = data[EVENT_DRAG_TYPE];
         const day = Math.floor(y / DAY_ROW_HEIGHT) + 1;
-        return key && day >= 1 && day <= daysInMonth
+        return key && day >= 1 && day <= monthDays
           ? Message.DroppedEvent({
               key,
               date: toDateInputValue(new Date(month.year, month.month, day)),
@@ -132,7 +144,7 @@ const monthColumn = (
                   month.month,
                   index + 1,
                   {
-                    exists: index + 1 <= daysInMonth,
+                    exists: index + 1 <= monthDays,
                     isFocused: focusedDay === index + 1,
                     isOpen: isOpen && focusedDay === index + 1,
                     isToday: todayDay === index + 1,
@@ -150,6 +162,18 @@ const monthColumn = (
                   eventChip({ calendars, query }, placement, event, h),
                 ),
               ),
+            firstSelected !== null &&
+              lastSelected !== null &&
+              h.div
+                .attr("data-selected-days", `${firstSelected}-${lastSelected}`)
+                .class(
+                  "pointer-events-none absolute inset-x-0 z-30 rounded-[3px] bg-[var(--accent-brand)]/15 ring-1 ring-[var(--accent-brand)] ring-inset print:hidden",
+                )
+                .style({
+                  top: `${((firstSelected - 1) / DAYS_IN_GRID) * 100}%`,
+                  height: `${((lastSelected - firstSelected + 1) / DAYS_IN_GRID) * 100}%`,
+                })
+                .attr("aria-hidden", "true"),
             // Above the chips, which fill the row and would hide an outline on the cell.
             focusedDay !== null &&
               h.div
@@ -201,6 +225,28 @@ const monthHeading = (
 const dayIn = (date: string, column: number) =>
   dateColumn(date) === column ? Number(date.slice(8, 10)) : null;
 
+/** The first and last selected day in a column, or nulls when it has none. */
+const selectedIn = (model: Model, column: number): readonly [number | null, number | null] => {
+  const { first, last } = selectedDays(model);
+  const from = dateColumn(first);
+  const to = dateColumn(last);
+  if (model.rangeStart === null || column < from || column > to) return [null, null];
+  const { year, month } = columnMonth(column);
+  return [
+    column === from ? Number(first.slice(8, 10)) : 1,
+    column === to ? Number(last.slice(8, 10)) : daysInMonth(year, month),
+  ];
+};
+
+/** What a screen reader hears as the active day or the selection changes. */
+const announcement = (model: Model) => {
+  const { first, last } = selectedDays(model);
+  const count = durationInDays(parseDateInput(first), parseDateInput(last)) + 1;
+  return model.rangeStart === null
+    ? `${weekdayName(model.date)}, ${daysLabel(first, last)}`
+    : `${daysLabel(first, last)}, ${count} days selected`;
+};
+
 export const gridView = (model: Model, h: Builder) => {
   const rows = usesRows(model);
   // Every month from 1970 to 2100 has its place from the start, so the scroll
@@ -241,6 +287,7 @@ export const gridView = (model: Model, h: Builder) => {
                 column,
                 monthAt(model, column),
                 dayIn(model.date, column),
+                ...selectedIn(model, column),
                 isOpen(column),
                 dayIn(model.today, column),
                 dayWidth,
@@ -284,6 +331,7 @@ export const gridView = (model: Model, h: Builder) => {
                   column,
                   monthAt(model, column),
                   dayIn(model.date, column),
+                  ...selectedIn(model, column),
                   isOpen(column),
                   dayIn(model.today, column),
                   model.calendars,
@@ -309,7 +357,7 @@ export const gridView = (model: Model, h: Builder) => {
           .attr("aria-label", `Calendar for ${model.year}`)
           .attr(
             "aria-keyshortcuts",
-            "ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space BracketLeft BracketRight Home End PageUp PageDown Shift+PageUp Shift+PageDown Escape QuestionMark N E R K 0 1 2 3 4 5 6 7 8 9 Meta+Backspace",
+            "ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Alt+ArrowUp Alt+ArrowDown Shift+Alt+ArrowUp Shift+Alt+ArrowDown Shift+Alt+ArrowLeft Shift+Alt+ArrowRight Enter Space Home End Shift+Home Shift+End PageUp PageDown Shift+PageUp Shift+PageDown Escape / ? N E M T G C S R K 0 1 2 3 4 5 6 7 8 9 Meta+Backspace",
           )
           .attr(
             "aria-activedescendant",
@@ -330,9 +378,7 @@ export const gridView = (model: Model, h: Builder) => {
               .class("sr-only")
               .attr("aria-live", "polite")
               .attr("aria-atomic", "true")
-              .children(
-                `${weekdayName(model.date)}, ${dateLabel(model.date)}, ${model.date.slice(0, 4)}`,
-              ),
+              .children(announcement(model)),
             rows ? rowGrid() : columnGrid(),
           ),
       ),

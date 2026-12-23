@@ -3,7 +3,7 @@ import { columnOf } from "@julian/domain";
 import { buildDemoYear } from "@/demo/demo-data";
 import { init, update, type AppCommand, type Result } from "./app";
 import { LoadYear } from "./commands";
-import { Message, eventKey, initialModel, isLoading, type Model } from "./model";
+import { Message, eventKey, initialModel, isLoading, selectedDays, type Model } from "./model";
 import { MainContent } from "./refs";
 
 const demo = buildDemoYear(2026, new Date(2026, 2, 10));
@@ -339,8 +339,8 @@ describe("keyboard and dialog behavior", () => {
     ["ArrowLeft", {}, "2026-03-09"],
     ["ArrowDown", {}, "2026-04-10"],
     ["ArrowUp", {}, "2026-02-10"],
-    ["ArrowRight", { shift: true }, "2026-03-17"],
-    ["ArrowUp", { shift: true }, "2025-12-10"],
+    ["ArrowRight", { shift: true, alt: true }, "2026-03-17"],
+    ["ArrowLeft", { shift: true, alt: true }, "2026-03-03"],
     ["ArrowDown", { shift: true, alt: true }, "2027-03-10"],
     ["ArrowUp", { shift: true, alt: true }, "2025-03-10"],
     ["PageDown", { shift: true }, "2027-03-10"],
@@ -388,9 +388,6 @@ describe("keyboard and dialog behavior", () => {
     expect(next.model.date).toBe("2027-01-31");
     expect(next.model.year).toBe(2027);
     expect(key({ ...columns, date: "2026-01-31" }, "ArrowLeft").model.date).toBe("2025-12-31");
-    expect(key({ ...columns, date: "2026-11-30" }, "ArrowRight", { shift: true }).model.date).toBe(
-      "2027-02-28",
-    );
   });
   it("opens an event from another year, or on the first month in view", () => {
     const preview = {
@@ -413,7 +410,7 @@ describe("keyboard and dialog behavior", () => {
     expect(clipped.model).toMatchObject({ date: "2026-01-01", selectedKey: eventKey(long) });
   });
   it("supports modifier navigation and day/month typeahead", () => {
-    expect(key(columns, "ArrowDown", { shift: true }).model.date).toBe("2026-03-17");
+    expect(key(columns, "ArrowRight", { shift: true, alt: true }).model.date).toBe("2026-03-17");
     expect(key(seed, "PageDown", { shift: true }).model.year).toBe(2027);
     const first = key(seed, "2").model;
     expect(key(first, "5").model.date).toBe("2026-03-25");
@@ -423,6 +420,64 @@ describe("keyboard and dialog behavior", () => {
     expect(update(waiting, Message.ElapsedDigits({ id: waiting.digitId })).model.date).toBe(
       "2026-03-01",
     );
+  });
+  it("selects days with Shift and lets go of them on any other move", () => {
+    const shift = { shift: true };
+    const two = key(seed, "ArrowRight", shift).model;
+    expect(two).toMatchObject({ date: "2026-03-11", rangeStart: "2026-03-10" });
+    const month = key(two, "ArrowDown", shift).model;
+    expect(selectedDays(month)).toEqual({ first: "2026-03-10", last: "2026-04-11" });
+    // Back past where it began, the selection turns around.
+    const turned = key(key(two, "ArrowLeft", shift).model, "ArrowLeft", shift).model;
+    expect(selectedDays(turned)).toEqual({ first: "2026-03-09", last: "2026-03-10" });
+    expect(key(two, "ArrowLeft", shift).model.rangeStart).toBeNull();
+    expect(selectedDays(key(seed, "End", shift).model).last).toBe("2026-03-31");
+    expect(selectedDays(key(columns, "ArrowDown", shift).model).last).toBe("2026-03-11");
+    const clicked = update(seed, Message.SelectedThrough({ date: "2026-03-14" })).model;
+    expect(clicked).toMatchObject({ rangeStart: "2026-03-10", details: false });
+    // Selecting from open details closes them.
+    expect(key({ ...seed, details: true }, "ArrowRight", shift).model).toMatchObject({
+      details: false,
+      rangeStart: "2026-03-10",
+    });
+    expect(key(two, "ArrowRight").model.rangeStart).toBeNull();
+    expect(key(two, "Escape").model).toMatchObject({ date: "2026-03-11", rangeStart: null });
+    // The link the selection wrote comes back as a route, and leaves it alone.
+    const back = (href: string) => update(two, Message.ChangedUrl({ href })).model.rangeStart;
+    expect(back("/demo/2026?month=3&day=11")).toBe("2026-03-10");
+    expect(back("/demo/2026?month=3&day=20")).toBeNull();
+    // Scrolling the selection out of view keeps it.
+    const away = scroll(two, columnOf(2030, 0), columnOf(2030, 11)).model;
+    expect(update(away, Message.SettledScroll()).model).toBe(away);
+  });
+  it("creates an event over the selected days, or up to a chosen last day", () => {
+    const days = update(seed, Message.SelectedThrough({ date: "2026-03-07" })).model;
+    const typed = (model: Model, moveDate = model.moveDate) =>
+      action({ ...model, titleInput: "Trip", moveDate }, "submit");
+    const open = key(days, "n").model;
+    expect(open).toMatchObject({ dialog: "create", moveDate: "2026-03-10" });
+    expect(firstArgs(typed(open))).toMatchObject({ date: "2026-03-07", lastDate: "2026-03-10" });
+    const single = key(seed, "n").model;
+    expect(firstArgs(typed(single))).toMatchObject({ date: seed.date, lastDate: seed.date });
+    expect(firstArgs(typed(single, "2027-01-02"))).toMatchObject({ lastDate: "2027-01-02" });
+    for (const last of ["2026-03-09", "", "2101-01-01"])
+      expect(typed(single, last).model).toMatchObject({
+        busy: false,
+        dialogError: "Choose a last day on or after the first.",
+      });
+    // Cancelling keeps the days; a saved event lets go of them.
+    expect(action(open, "close-dialog").model.rangeStart).toBe("2026-03-10");
+    const event = { ...seed.events[0]!, id: "trip" };
+    expect(
+      update(
+        typed(open).model,
+        Message.SucceededMutation({ operation: "create", event, key: null, title: "Trip" }),
+      ).model.rangeStart,
+    ).toBeNull();
+    // Going back to another day closes the form that was for this one.
+    expect(
+      update(open, Message.ChangedUrl({ href: "/demo/2026?month=5&day=1" })).model.dialog,
+    ).toBe("none");
   });
   it("opens details and keeps typing out of global shortcuts", () => {
     const opened = key(seed, "Enter").model;

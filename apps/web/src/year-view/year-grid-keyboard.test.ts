@@ -30,14 +30,14 @@ describe("year-grid keyboard helpers", () => {
     expect(moveCellByDays({ month: 0, day: 30 }, 7, 2026)).toEqual({ month: 1, day: 6 });
   });
 
-  it("resolves fast arrow steps", () => {
-    expect(resolveArrowMoveStep({ key: "ArrowDown", shiftKey: true })).toEqual({
-      verticalDays: 7,
+  it("resolves arrow steps", () => {
+    expect(resolveArrowMoveStep("ArrowDown")).toEqual({
+      verticalDays: 1,
       horizontalMonths: 0,
     });
-    expect(resolveArrowMoveStep({ key: "ArrowRight", shiftKey: true })).toEqual({
+    expect(resolveArrowMoveStep("ArrowRight")).toEqual({
       verticalDays: 0,
-      horizontalMonths: 3,
+      horizontalMonths: 1,
     });
     expect(
       applyArrowMoveStep({ month: 0, day: 10 }, { verticalDays: 7, horizontalMonths: 0 }, 2026),
@@ -153,13 +153,6 @@ describe("platform shortcut labels", () => {
   it("lists the same actions on every platform", () => {
     const actions = (platform: string) => yearGridShortcuts(platform).map((entry) => entry.action);
     expect(actions("Win32")).toEqual(actions("MacIntel"));
-  });
-
-  it("names the arrows for the layout on screen", () => {
-    const week = (rows: boolean) =>
-      yearGridShortcuts("Win32", rows).find((entry) => entry.action === "Move one week")?.keys;
-    expect(week(false)).toBe("Shift ↑ ↓");
-    expect(week(true)).toBe("Shift ← →");
   });
 
   it("reads navigator.platform", () => {

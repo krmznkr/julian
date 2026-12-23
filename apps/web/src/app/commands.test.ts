@@ -101,6 +101,7 @@ describe("I/O commands", () => {
             calendar,
             title: "New",
             date: event.start,
+            lastDate: event.start,
           }).effect)._tag,
         ).toBe("SucceededMutation");
       }
@@ -118,6 +119,7 @@ describe("I/O commands", () => {
           calendar: null,
           title: "New",
           date: event.start,
+          lastDate: event.start,
         }).effect)._tag,
       ).toBe("FailedMutation");
       expect(
@@ -128,6 +130,7 @@ describe("I/O commands", () => {
           calendar,
           title: "New",
           date: event.start,
+          lastDate: event.start,
         }).effect)._tag,
       ).toBe("FailedMutation");
     }).pipe(Effect.provide(layer)),
@@ -218,9 +221,12 @@ describe("I/O commands", () => {
       const source = browser.source(true);
       const data = yield* source.load(2026, true);
       expect(data.events.every((item) => item.start < "2027" && item.end > "2026")).toBe(true);
-      const created = yield* browser
-        .api(true)
-        .createEvent(data.calendars[0]!, { title: "Planning", date: "2026-05-01" });
+      const created = yield* browser.api(true).createEvent(data.calendars[0]!, {
+        title: "Planning",
+        date: "2026-05-01",
+        lastDate: "2026-05-03",
+      });
+      expect(created).toMatchObject({ start: "2026-05-01", end: "2026-05-04" });
       expect((yield* source.load(2026, false)).events).toContainEqual(created);
       const dates = { start: "2026-12-30", end: "2027-01-03" };
       yield* browser.api(true).moveEvent(created.calendarId, created.id, dates);

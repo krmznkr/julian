@@ -58,6 +58,7 @@ import {
   eventsInOrder,
   initialModel,
   isPending,
+  selectedDays,
   selectedEvent,
   startDay,
   usesRows,
@@ -254,11 +255,18 @@ const navigateTo = (
   model: Model,
   date: string,
   details = model.details,
-  { replace = true, wholeYear = false } = {},
+  { replace = true, wholeYear = false, extend = false } = {},
 ): Result => {
   if (!inCalendar(Number(date.slice(0, 4)))) return { model };
   const revealed = reveal(model, date, { wholeYear });
-  const next = selectForDetails({ ...revealed.model, date, details, digits: "" });
+  const anchor = model.rangeStart ?? model.date;
+  const next = selectForDetails({
+    ...revealed.model,
+    date,
+    rangeStart: extend && anchor !== date ? anchor : null,
+    details,
+    digits: "",
+  });
   const loading = loadMissing(next);
   return {
     model: loading.model,
@@ -283,6 +291,7 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
     page: route.page,
     href: route.page === "callback" ? "/auth/callback" : href,
     date: route.date,
+    rangeStart: entered || route.date !== model.date ? null : model.rangeStart,
     details: route.details,
     ...(entered
       ? {
@@ -297,7 +306,10 @@ const enterRoute = (model: Model, href: string, connected: boolean): Result => {
           query: "",
         }
       : {}),
-    ...(entered || route.date.slice(0, 4) !== model.date.slice(0, 4)
+    // A new event is for the days it was opened on.
+    ...(entered ||
+    route.date.slice(0, 4) !== model.date.slice(0, 4) ||
+    (model.dialog === "create" && route.date !== model.date)
       ? { dialog: "none" as const, busy: false }
       : {}),
   };
@@ -448,6 +460,10 @@ const startMutation = (model: Model): Result => {
   const title = model.titleInput.trim();
   if (model.dialog !== "delete" && !title)
     return { model: { ...model, dialogError: "Enter an event title." } };
+  const { first } = selectedDays(model);
+  const last = parseDateInput(model.moveDate);
+  if (model.dialog === "create" && (!inCalendar(last.getFullYear()) || model.moveDate < first))
+    return { model: { ...model, dialogError: "Choose a last day on or after the first." } };
   return {
     model: { ...model, busy: true, dialogError: null },
     commands: [
@@ -457,7 +473,8 @@ const startMutation = (model: Model): Result => {
         event,
         calendar,
         title,
-        date: model.date,
+        date: first,
+        lastDate: model.dialog === "create" ? model.moveDate : first,
       }),
     ],
   };
@@ -496,7 +513,7 @@ const action = (model: Model, name: string): Result => {
         ? { model }
         : overlay(model, "none", model.dialog === "calendars" ? "none" : undefined);
     case "create":
-      return overlay({ ...model, titleInput: "" }, "create");
+      return overlay({ ...model, titleInput: "", moveDate: selectedDays(model).last }, "create");
     case "edit":
       return event && canModify(model, event)
         ? overlay({ ...model, titleInput: event.title }, "edit")
@@ -587,7 +604,7 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
     // With nothing to close, a scrolled grid stays where it is.
     return model.details
       ? navigateTo(model, model.date, false)
-      : { model, commands: [focusRef(YearApplication, true)] };
+      : { model: { ...model, rangeStart: null }, commands: [focusRef(YearApplication, true)] };
   if (key === "?") return action(model, "help");
   if (lower === "s") return action(model, "settings");
   if (lower === "c") return action(model, "calendars");
@@ -612,6 +629,11 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       ? action(model, back ? "previous-year" : "next-year")
       : stepEvent(model, back ? -1 : 1);
   }
+  if (alt && (key === "ArrowLeft" || key === "ArrowRight"))
+    return navigateTo(
+      model,
+      toDateInputValue(addDays(parseDateInput(model.date), key === "ArrowLeft" ? -7 : 7)),
+    );
   // Up and down choose an event in the open day; left and right turn to the day beside it.
   if (model.details && !shift && (key === "ArrowLeft" || key === "ArrowRight"))
     return navigateTo(
@@ -627,10 +649,10 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   }
   const cell = cellFor(model.date);
   const year = Number(model.date.slice(0, 4));
-  const step = resolveArrowMoveStep({
-    key: arrowForLayout(key, usesRows(model)),
-    shiftKey: shift,
-  });
+  const step = resolveArrowMoveStep(arrowForLayout(key, usesRows(model)));
+  // Shift selects from the active day to wherever the same key would move it.
+  const selecting = { extend: shift };
+  const details = model.details && !shift;
   if (step) {
     // Month steps run on past December into the next year, as the grid does.
     const month = new Date(year, cell.month + step.horizontalMonths, 1);
@@ -641,7 +663,8 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
           month.getMonth(),
           Math.min(cell.day, daysInMonth(month.getFullYear(), month.getMonth())),
         );
-    return navigateTo(model, toDateInputValue(target), model.details, {
+    return navigateTo(model, toDateInputValue(target), details, {
+      ...selecting,
       replace: target.getFullYear() === year,
     });
   }
@@ -651,6 +674,8 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       toDateInputValue(
         new Date(year, cell.month, key === "Home" ? 1 : daysInMonth(year, cell.month)),
       ),
+      details,
+      selecting,
     );
   if (shift && (key === "PageUp" || key === "PageDown"))
     return action(model, key === "PageUp" ? "previous-year" : "next-year");
@@ -813,6 +838,7 @@ export const update = (model: Model, message: Message): Result =>
         : { model: { ...model, yearInput: String(model.year) } };
     },
     ClickedDate: ({ date }) => navigateTo(model, date, true),
+    SelectedThrough: ({ date }) => navigateTo(model, date, false, { extend: true }),
     ClickedEvent: ({ key }) => {
       const event = model.events.find((item) => eventKey(item) === key);
       if (!event) return { model };
@@ -879,6 +905,7 @@ export const update = (model: Model, message: Message): Result =>
         model: {
           ...closed.model,
           events,
+          rangeStart: operation === "create" ? null : closed.model.rangeStart,
           selectedKey: operation === "delete" ? null : eventKey(event),
           status: operation === "delete" ? "Event deleted." : "Event saved.",
         },
@@ -930,11 +957,12 @@ export const update = (model: Model, message: Message): Result =>
       return { model: loading.model, commands: [...(loading.commands ?? []), SettleScroll.make()] };
     },
     // Keys, new events and the link act on the active day, so it follows once
-    // scrolling leaves it behind. Open details hold it in place.
+    // scrolling leaves it behind. Open details and a selection hold it in place.
     SettledScroll: () => {
       const column = dateColumn(model.date);
       if (
         model.details ||
+        model.rangeStart !== null ||
         model.dialog !== "none" ||
         model.tourRunning ||
         (column >= model.firstMonth && column <= model.lastMonth)
@@ -982,7 +1010,10 @@ export const update = (model: Model, message: Message): Result =>
         };
       }
       if (step === 2) {
-        const next = overlay({ ...model, tour: 2, titleInput: "Dinner with friends" }, "create");
+        const next = overlay(
+          { ...model, tour: 2, titleInput: "Dinner with friends", moveDate: model.date },
+          "create",
+        );
         return {
           ...next,
           commands: [...(next.commands ?? []), TourTick.make({ step: 20, millis: 1500 })],
