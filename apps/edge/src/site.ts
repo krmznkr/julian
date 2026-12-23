@@ -14,7 +14,7 @@
 //                with a one-year immutable Cache-Control (cache.ts)
 import { previewCallbackTarget } from "@julian/security/preview-origin";
 import { hasSessionHint } from "@julian/security/session-hint";
-import { Clock, Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { withHashedAssetCaching } from "./cache";
 import { WorkerEnv } from "./env";
 
@@ -43,7 +43,7 @@ const fetchAsset = Effect.fn("edge.asset")(function* (request: Request) {
 const serveRoot = Effect.fn("edge.root")(function* (request: Request) {
   if (hasSessionHint(request.headers.get("Cookie"))) {
     // UTC is close enough: the app re-focuses on the visitor's local today.
-    const year = new Date(yield* Clock.currentTimeMillis).getUTCFullYear();
+    const year = DateTime.getPartUtc(yield* DateTime.now, "year");
     return redirect(`/${year}`, 302, PER_VISITOR);
   }
   const page = yield* fetchAsset(new Request(new URL(MARKETING_HOME, request.url), request));

@@ -91,7 +91,7 @@ Every PR runs these in CI; coverage thresholds are per package and only go up.
 | Check                                            | Command                   |
 | ------------------------------------------------ | ------------------------- |
 | oxlint, oxfmt, dead code, functional rules       | `bun run quality:static`  |
-| TypeScript + Effect language-service diagnostics | `bun run typecheck`       |
+| TypeScript + Effect rules (`@effect/tsgo`)       | `bun run typecheck`       |
 | Unit tests with coverage thresholds              | `bun run test:coverage`   |
 | Date tests in five time zones                    | `bun run test:tz:dates`   |
 | End-to-end and accessibility (Playwright, axe)   | `bun run test:e2e`        |

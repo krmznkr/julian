@@ -1,15 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { keyValueStoreLayer } from "@julian/google/key-value-store";
-import { resolveSelectedCalendarIds, saveSelectedCalendarIdsSync } from "@/lib/calendar-selection";
+import { type KeyValueStore, keyValueStoreLayer } from "@julian/google/key-value-store";
+import { resolveSelectedCalendarIds, saveSelectedCalendarIds } from "@/lib/calendar-selection";
 import { nextThemeMode } from "@/lib/theme";
-import {
-  getStoredSidebarCollapsedPreference,
-  storeSidebarCollapsedPreference,
-} from "@/lib/year-view-preferences";
+import { readSidebarCollapsed, storeSidebarCollapsed } from "@/lib/year-view-preferences";
 
-const resolve = (ids: ReadonlyArray<string>) =>
-  Effect.runSync(resolveSelectedCalendarIds(ids).pipe(Effect.provide(keyValueStoreLayer)));
+const run = <A>(effect: Effect.Effect<A, never, KeyValueStore>) =>
+  Effect.runSync(Effect.provide(effect, keyValueStoreLayer));
+const resolve = (ids: ReadonlyArray<string>) => run(resolveSelectedCalendarIds(ids));
 
 describe("calendar selection", () => {
   afterEach(() => localStorage.clear());
@@ -19,7 +17,7 @@ describe("calendar selection", () => {
   });
 
   it("remembers hidden calendars, so newly discovered ones still show", () => {
-    saveSelectedCalendarIdsSync(["a", "b"], ["a"]);
+    run(saveSelectedCalendarIds(["a", "b"], ["a"]));
     expect(resolve(["a", "b", "tasks"])).toEqual(["a", "tasks"]);
   });
 
@@ -33,11 +31,11 @@ describe("sidebar preference", () => {
   afterEach(() => localStorage.clear());
 
   it("defaults to expanded and round-trips through storage", () => {
-    expect(getStoredSidebarCollapsedPreference()).toBe(false);
-    storeSidebarCollapsedPreference(true);
-    expect(getStoredSidebarCollapsedPreference()).toBe(true);
-    storeSidebarCollapsedPreference(false);
-    expect(getStoredSidebarCollapsedPreference()).toBe(false);
+    expect(run(readSidebarCollapsed)).toBe(false);
+    run(storeSidebarCollapsed(true));
+    expect(run(readSidebarCollapsed)).toBe(true);
+    run(storeSidebarCollapsed(false));
+    expect(run(readSidebarCollapsed)).toBe(false);
   });
 });
 

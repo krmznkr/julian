@@ -5,6 +5,7 @@
 import { describe, expect } from "vitest";
 import { it } from "@effect/vitest";
 import { Effect, Option, Ref } from "effect";
+import { TestClock } from "effect/testing";
 import { STORAGE_KEYS } from "./token-store";
 import { GoogleApiError } from "./errors";
 import * as TestEnv from "./testing";
@@ -189,6 +190,27 @@ describe("GoogleCalendar.listEvents", () => {
 });
 
 describe("TokenStore refresh", () => {
+  it.effect("renews a token a minute before it expires, and not sooner", () =>
+    Effect.gen(function* () {
+      const env = yield* withEnv({
+        storage: expiredWithRefresh,
+        responses: [() => TestEnv.jsonResponse({ access_token: "fresh", expires_in: 3600 })],
+      });
+      const refreshes = Effect.map(Ref.get(env.fetch.requests), (requests) => requests.length);
+      yield* Effect.gen(function* () {
+        const auth = yield* GoogleAuth;
+        yield* auth.isAuthenticated;
+        expect(yield* refreshes).toBe(1);
+        yield* TestClock.adjust("58 minutes");
+        yield* auth.isAuthenticated;
+        expect(yield* refreshes).toBe(1);
+        yield* TestClock.adjust("1 minute");
+        yield* auth.isAuthenticated;
+        expect(yield* refreshes).toBe(2);
+      }).pipe(Effect.provide(env.layer));
+    }),
+  );
+
   it.effect("keeps credentials on rate limits, proxy rejection and client misconfiguration", () =>
     Effect.gen(function* () {
       for (const [status, code] of [

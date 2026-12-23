@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Semaphore } from "effect";
+import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { GoogleApiError } from "./errors";
 import { googleApiError } from "./http-errors";
@@ -49,7 +49,8 @@ export const tokenStoreLayer: Layer.Layer<
     const refreshLock = yield* Semaphore.make(1);
 
     const persist = Effect.fn("TokenStore.persist")(function* (response: S.TokenResponse) {
-      const expiresAt = String(Date.now() + response.expires_in * 1000);
+      const now = yield* Clock.currentTimeMillis;
+      const expiresAt = String(now + response.expires_in * 1000);
 
       yield* Effect.all(
         [
@@ -114,7 +115,8 @@ export const tokenStoreLayer: Layer.Layer<
 
       if (Option.isSome(token) && Option.isSome(expiresAt)) {
         const deadline = Number.parseInt(expiresAt.value, 10);
-        if (Number.isFinite(deadline) && Date.now() < deadline - EXPIRY_SKEW_MS) {
+        const now = yield* Clock.currentTimeMillis;
+        if (Number.isFinite(deadline) && now < deadline - EXPIRY_SKEW_MS) {
           return token;
         }
       }

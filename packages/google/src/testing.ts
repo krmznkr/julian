@@ -46,6 +46,7 @@ export const makeFetchStub = (
   Effect.gen(function* () {
     const requests = yield* Ref.make<ReadonlyArray<RecordedRequest>>([]);
     const cursor = yield* Ref.make(0);
+    const runSync = Effect.runSyncWith(yield* Effect.context<never>());
 
     const fetchImpl: typeof globalThis.fetch = (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -64,9 +65,9 @@ export const makeFetchStub = (
             ? new TextDecoder().decode(init.body)
             : undefined;
 
-      Effect.runSync(Ref.update(requests, (seen) => [...seen, { url, method, headers, body }]));
+      runSync(Ref.update(requests, (seen) => [...seen, { url, method, headers, body }]));
 
-      const index = Effect.runSync(Ref.getAndUpdate(cursor, (n) => n + 1));
+      const index = runSync(Ref.getAndUpdate(cursor, (n) => n + 1));
       const entry = responses[Math.min(index, responses.length - 1)];
       if (entry === undefined) return Promise.reject(new Error("No stubbed response"));
       return Promise.resolve(typeof entry === "function" ? entry() : entry.clone());
@@ -116,7 +117,8 @@ export const validTokenStorage = (): Readonly<Record<string, string>> => ({
 // Stored credentials whose access token has expired but can be refreshed.
 export const expiredTokenStorage = (): Readonly<Record<string, string>> => ({
   [STORAGE_KEYS.accessToken]: "old",
-  [STORAGE_KEYS.expiresAt]: String(Date.now() - 1_000),
+  // Past on the live clock and on a `TestClock`, which starts at 0.
+  [STORAGE_KEYS.expiresAt]: "0",
   [STORAGE_KEYS.refreshToken]: "refresh",
 });
 

@@ -12,6 +12,50 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "plugins": [{ "name": "@effect/language-service" }]
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // Suggestions fail the typecheck like warnings do.
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        // The experimental and unstable modules the app is built on. Another one is a decision.
+        "allowedExperimentalApis": ["effect/ui"],
+        "allowedUnstableApis": ["effect/http", "effect/testing", "@effect/vitest"],
+        // Rules that are off by default.
+        "diagnosticSeverity": {
+          "cryptoRandomUUIDInEffect": "warning",
+          "effectDoNotation": "warning",
+          "effectTryWithoutCatch": "warning",
+          "extendsNativeError": "warning",
+          "globalConsoleInEffect": "warning",
+          "globalDateInEffect": "warning",
+          "globalFetchInEffect": "warning",
+          "globalJsonInEffect": "warning",
+          "globalRandomInEffect": "warning",
+          "globalTimersInEffect": "warning",
+          "instanceOfSchema": "warning",
+          "nestedEffectGenYield": "warning",
+          "preferSchemaTaggedError": "warning",
+          "processEnvInEffect": "warning",
+          "promiseAllInEffect": "warning",
+          "promiseRaceInEffect": "warning",
+          "serviceNotAsClass": "warning",
+          "unsafeEffectTypeAssertion": "warning"
+        },
+        "overrides": [
+          {
+            // Tests build fixed dates and raw JSON bodies, and assert on error types.
+            "include": ["../../**/*.test.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "effectTryWithoutCatch": "off",
+                "globalDateInEffect": "off",
+                "globalJsonInEffect": "off",
+                "unsafeEffectTypeAssertion": "off"
+              }
+            }
+          }
+        ]
+      }
+    ]
   }
 }
