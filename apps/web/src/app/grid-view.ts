@@ -14,7 +14,7 @@ const DAYS_IN_GRID = 31;
 const MONTH_HEADER_HEIGHT = "36px";
 
 // Months mounted beyond each edge of the screen, so scrolling uncovers finished ones.
-const OVERSCAN_ROWS = 8;
+const OVERSCAN_ROWS = 5;
 const OVERSCAN_COLUMNS = 4;
 
 // Matches the day rows' height in the grid stylesheet.
@@ -154,7 +154,7 @@ const monthColumn = (
             focusedDay !== null &&
               h.div
                 .class(
-                  "pointer-events-none absolute inset-x-0 z-30 rounded-[3px] ring-2 ring-[var(--accent-brand)] ring-inset print:hidden",
+                  "year-active-day pointer-events-none absolute inset-x-0 z-30 rounded-[3px] ring-2 ring-[var(--accent-brand)] ring-inset print:hidden",
                 )
                 .style({
                   top: `${((focusedDay - 1) / DAYS_IN_GRID) * 100}%`,
@@ -258,7 +258,7 @@ export const gridView = (model: Model, h: Builder) => {
       .children(
         h.div
           .attr("data-year-grid-header", "")
-          .class("year-column-months sticky top-0 z-20 bg-background/95 backdrop-blur")
+          .class("year-column-months sticky top-0 z-20 bg-background")
           .style({ ...size, height: MONTH_HEADER_HEIGHT })
           .children(
             columns.map((column) =>
@@ -323,7 +323,7 @@ export const gridView = (model: Model, h: Builder) => {
           .attr("data-layout", rows ? "rows" : "columns")
           .attr("data-year", String(model.year))
           .class(
-            "year-grid scroll-guard-x relative flex h-full w-full min-w-0 flex-col overflow-auto font-sans scrollbar-minimal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "year-grid scroll-guard-x relative flex h-full w-full min-w-0 flex-col overflow-auto font-sans scrollbar-minimal outline-none",
           )
           .children(
             h.p

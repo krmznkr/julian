@@ -31,9 +31,7 @@ const { attr, text } = Locator;
 const scene = (model: Model) =>
   Effect.map(HtmlScene.make(JulianNoDeps, {}), (steps) => {
     const given = steps.given(model);
-    return model.page === "calendar" && model.hydrated
-      ? given.expectMount(KeepMonthInPlace())
-      : given;
+    return model.page === "calendar" ? given.expectMount(KeepMonthInPlace()) : given;
   });
 
 describe("view", () => {
@@ -57,7 +55,7 @@ describe("view", () => {
     }),
   );
 
-  it.effect("loading states show the calendar skeleton and the refresh notice", () =>
+  it.effect("loading states show the calendar skeleton, the empty grid and a notice", () =>
     Effect.gen(function* () {
       (yield* scene({
         ...seed,

@@ -131,7 +131,8 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
       failures(model, h),
       h.div.class("flex-1 overflow-y-auto").children(
         h.div.class("space-y-4").children(
-          googleAccount(model, h, drawer),
+          // The demo bar offers the same button beside the desktop sidebar.
+          (drawer || model.page !== "demo") && googleAccount(model, h, drawer),
           h.div.class("flex items-center justify-between px-1").children(
             h.h2
               .class("text-xs font-semibold uppercase tracking-wider text-muted-foreground")
@@ -145,9 +146,8 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                 .attr("type", "button")
                 .class(buttonClass("ghost", "icon-sm", "size-7 text-muted-foreground/80"))
                 .attr("aria-label", "Reload calendars")
-                .disabled(isLoading(model))
                 .on("click", act("refresh"))
-                .children(icon(h, RefreshCw, cn("size-3.5", isLoading(model) && "animate-spin"))),
+                .children(icon(h, RefreshCw, cn("size-3.5", isLoading(model) && "loading-spin"))),
             ),
           ),
           isLoading(model) && model.calendars.length === 0
@@ -177,7 +177,6 @@ export const calendars = (model: Model, h: Builder, drawer = false) => {
                             .class("flex-1 text-xs text-muted-foreground/70")
                             .children("No events found"),
                         ),
-                    isLoading(model) && model.hydrated && pulse(h, "Loading events..."),
                   ),
               ],
         ),

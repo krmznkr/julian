@@ -1,12 +1,20 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Inlined into this stylesheet, so text never changes face or width after it is drawn. */
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 400 700;
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?inline")
+    format("woff2");
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: ui-serif, Georgia, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -153,6 +161,13 @@
   html {
     color-scheme: light;
   }
+  /* The face's own word space closes up at the grid's sizes. Controls do not inherit it. */
+  html,
+  button,
+  input,
+  select {
+    word-spacing: 0.09em;
+  }
   html[data-font-size="small"] {
     font-size: 14px;
   }
@@ -241,6 +256,32 @@
   padding-top: 4px;
 }
 
+/* The active day is the grid's focus indicator, so it fades while focus is elsewhere. */
+.year-grid:not(:focus) .year-active-day {
+  opacity: 0.5;
+}
+
+/* Most loads finish sooner than this, and a notice that only flashes is noise. */
+.loading-notice {
+  animation: loading-notice 150ms ease-out 500ms backwards;
+}
+
+.loading-spin {
+  animation: spin 1s linear 500ms infinite;
+}
+
+@keyframes loading-notice {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Months as rows. The year's twelve share the height left under the weekday
    header, down to a height that still fits the date and three event lines. */
 .year-rows {
@@ -250,10 +291,10 @@
 .year-row-canvas {
   --row-header-height: 1.25rem;
   --row-label-width: 2.75rem;
-  --row-date-height: 1.25rem;
-  --month-row-height: max(3.75rem, calc((100cqh - var(--row-header-height)) / 12));
+  --row-date-height: 1.125rem;
+  --month-row-height: max(3.25rem, calc((100cqh - var(--row-header-height)) / 12));
   --row-line-height: min(
-    calc((var(--month-row-height) - var(--row-date-height) - 3px) / 3),
+    calc((var(--month-row-height) - var(--row-date-height) - 2px) / 3),
     1.375rem
   );
   /* 37 days at 26px or more, plus the month names. */
@@ -284,12 +325,9 @@
   flex: none;
 }
 
-.year-row-cell {
-  container-type: inline-size;
-}
-
-/* The narrowest days have room for the date and a "+", not for the count. */
-@container (max-width: 35px) {
+/* Days narrower than 35px have room for the date and a "+", not for the count:
+   37 of them, the month names and the padding. */
+@container (max-width: 1371px) {
   .year-row-more-count {
     display: none;
   }

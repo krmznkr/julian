@@ -110,7 +110,7 @@ bun run test:lighthouse
   narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, `K`, resizing),
   the month rows on wide screens (twelve months on one screen, weekends lined up, the switch to columns),
   the current month opening fully in view on phones, the demo banner and tour row staying compact on
-  phones (month headers within the top 200px on a Pixel 7, nothing clipped at 320px), and a late-month today staying fully in view
+  phones and on one line on desktops (month headers within the top 200px on a Pixel 7, nothing clipped at 320px), and a late-month today staying fully in view
   on load, under the arrow keys and beside the tour's day details on desktop and Pixel 7. The clock is pinned so the
   sample year is deterministic. Open the last run with
   `bun run --cwd apps/e2e playwright show-report`; failed tests keep a

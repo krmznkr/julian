@@ -159,6 +159,6 @@ test("the demo notice, Connect, the tour and Reset stay on screen and reachable"
 
   await page.getByRole("button", { name: "Watch 15s tour" }).tap();
   await expect(page.getByText("Tour 1/3")).toBeVisible();
-  await page.getByRole("button", { name: "Try it now" }).tap();
+  await page.getByRole("button", { name: "Stop tour" }).tap();
   await expect(page.getByRole("button", { name: "Watch 15s tour" })).toBeVisible();
 });

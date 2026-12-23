@@ -9,7 +9,15 @@ import {
   formatTimeRange,
   getDefaultWritableCalendar,
 } from "@julian/domain";
-import { Search as SearchIcon, X } from "lucide";
+import {
+  CalendarArrowUp,
+  ExternalLink,
+  Pencil,
+  Plus,
+  Search as SearchIcon,
+  Trash2,
+  X,
+} from "lucide";
 import { cn } from "@/lib/utils";
 import { icon } from "./icons";
 import { buttonClass, inputClass } from "./ui";
@@ -30,12 +38,32 @@ import { calendars } from "./sidebar-view";
 import { commandMatches } from "./command-palette";
 import { CommandSearch, ConfirmDelete, DialogClose, EventTitle, MoveDate } from "./refs";
 
-const linkButton = (h: Builder, label: string, action: Parameters<typeof act>[0], extra = "") =>
+/** An action on the open day or event, with the key that does the same. */
+const detailAction = (
+  h: Builder,
+  glyph: Parameters<typeof icon>[1],
+  label: string,
+  action: Parameters<typeof act>[0],
+  { hint = "", extra = "" } = {},
+) =>
   h.button
     .attr("type", "button")
-    .class(cn("block text-xs underline underline-offset-2", extra))
+    .class(
+      cn(
+        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none max-sm:h-10 max-sm:text-sm",
+        extra,
+      ),
+    )
     .on("click", act(action))
-    .children(label);
+    .children(
+      icon(h, glyph, "size-3.5 text-muted-foreground"),
+      h.span.class("flex-1").children(label),
+      hint &&
+        h.kbd
+          .class("font-mono text-[10px] text-muted-foreground max-sm:hidden")
+          .attr("aria-hidden", "true")
+          .children(hint),
+    );
 
 const colorSquare = (event: Event, h: Builder, extra = "") => {
   const color = event.calendarColor ?? "#8b8b8b";
@@ -49,23 +77,25 @@ const eventDetail = (model: Model, event: Event | undefined, h: Builder) => {
   if (!event)
     return h.aside
       .attr("aria-label", "Event details")
-      .class("flex min-h-40 w-72 items-center justify-center border-l border-border/80 px-3 py-2")
+      .class(
+        "flex min-h-40 w-72 items-center justify-center border-border/80 px-3 py-2 max-sm:w-full sm:border-l",
+      )
       .children(
         h.div
           .class("flex flex-col items-center gap-2")
           .children(
             h.p.class("text-sm text-muted-foreground").children("No events on this day"),
-            linkButton(h, "New event", "create"),
+            detailAction(h, Plus, "New event", "create", { hint: "N" }),
           ),
       );
   const calendar = model.calendars.find((entry) => entry.id === event.calendarId);
   const writable = canModify(model, event);
   return h.aside
     .attr("aria-label", "Event details")
-    .class("min-h-40 w-72 border-l border-border/80 px-3 py-2")
+    .class("min-h-40 w-72 border-border/80 px-1.5 py-2 max-sm:w-full max-sm:border-t sm:border-l")
     .children(
       h.div
-        .class("flex items-start gap-2 pr-6")
+        .class("flex items-start gap-2 px-2 pr-8")
         .children(
           colorSquare(event, h, "mt-1"),
           h.div
@@ -74,36 +104,41 @@ const eventDetail = (model: Model, event: Event | undefined, h: Builder) => {
               h.p
                 .class("line-clamp-3 text-sm leading-snug font-medium text-foreground")
                 .children(event.title),
-              h.p.class("mt-1 text-[11px] text-muted-foreground").children(formatTimeRange(event)),
+              h.p
+                .id("event-dates")
+                .class("mt-1 truncate text-xs text-muted-foreground")
+                .children(formatDateRange(event)),
+              h.p.class("text-xs text-muted-foreground").children(formatTimeRange(event)),
             ),
         ),
       h.div
-        .class("mt-3 space-y-1.5 text-[11px] text-muted-foreground")
+        .class("mt-0.5 space-y-0.5 pr-2 pl-[26px] text-xs text-muted-foreground")
         .children(
-          h.p.id("event-dates").class("truncate").children(formatDateRange(event)),
           h.p.class("truncate").children(calendar?.summary ?? event.calendarSummary ?? "Calendar"),
-          h.p(event.allDay ? "All-day event" : "Timed event"),
           !event.allDay && h.p(`Times in ${DISPLAY_TIME_ZONE}`),
           !writable && h.p("This event is read-only."),
-        ),
-      h.div
-        .class("mt-3 flex flex-col items-start gap-2")
-        .children(
-          writable && event.allDay && linkButton(h, "Move to another day", "move"),
-          writable && [
-            linkButton(h, "Edit event", "edit"),
-            linkButton(h, "Delete event", "delete"),
-          ],
-          (event.htmlLink || event.calendarId === "__google_tasks__") &&
-            linkButton(h, "Open in Google Calendar", "open-event"),
-          linkButton(h, "New event", "create"),
         ),
       event.description &&
         h.p
           .class(
-            "event-description mt-3 line-clamp-4 text-[11px] leading-relaxed text-muted-foreground",
+            "event-description mt-2 line-clamp-4 px-2 text-xs leading-relaxed text-foreground/80",
           )
           .children(event.description),
+      h.div.class("mt-2 border-t border-border/60 pt-1.5").children(
+        writable &&
+          event.allDay &&
+          detailAction(h, CalendarArrowUp, "Move to another day", "move", { hint: "M" }),
+        writable && detailAction(h, Pencil, "Edit event", "edit", { hint: "E" }),
+        (event.htmlLink || event.calendarId === "__google_tasks__") &&
+          detailAction(h, ExternalLink, "Open in Google Calendar", "open-event", {
+            hint: "Enter",
+          }),
+        writable &&
+          detailAction(h, Trash2, "Delete event", "delete", { extra: "text-destructive" }),
+      ),
+      h.div
+        .class("mt-1.5 border-t border-border/60 pt-1.5")
+        .children(detailAction(h, Plus, "New event", "create", { hint: "N" })),
     );
 };
 
@@ -232,8 +267,8 @@ export const dayDetails = (model: Model, h: Builder) => {
       ),
     )
     .children(
-      h.div.class("w-64 overflow-y-auto p-2").children(
-        h.p.class("px-1.5 pb-1.5 text-[11px] font-medium text-muted-foreground").children(label),
+      h.div.class("w-64 overflow-y-auto p-2 max-sm:w-full").children(
+        h.p.class("px-1.5 pt-0.5 pb-1.5 text-xs font-semibold text-foreground").children(label),
         events.length === 0
           ? h.p.class("px-1.5 text-[12px] text-muted-foreground").children("No events")
           : h.ul
@@ -419,14 +454,14 @@ const deleteBody = (model: Model, h: Builder) => {
 const helpBody = (model: Model, h: Builder) => [
   dialogHeader(h, "Keyboard shortcuts"),
   h.dl
-    .class("grid max-h-[min(60vh,28rem)] gap-x-6 gap-y-2 overflow-y-auto sm:grid-cols-2")
+    .class("grid max-h-[min(78vh,40rem)] gap-x-8 gap-y-2.5 overflow-y-auto sm:grid-cols-2")
     .children(
       yearGridShortcuts(model.platform, usesRows(model)).map((shortcut) =>
         h.div
-          .class("flex items-start justify-between gap-3 text-sm")
+          .class("grid grid-cols-[8.5rem_1fr] items-baseline gap-3 text-sm")
           .children(
-            h.dt.class("shrink-0 font-mono text-xs text-muted-foreground").children(shortcut.keys),
-            h.dd.class("text-right text-foreground").children(shortcut.action),
+            h.dt.class("font-mono text-xs text-muted-foreground").children(shortcut.keys),
+            h.dd.class("text-foreground").children(shortcut.action),
           ),
       ),
     ),
@@ -576,7 +611,7 @@ const dialogLabel = (dialog: Model["dialog"]) =>
 
 const panelWidth = (dialog: Model["dialog"]) =>
   dialog === "help"
-    ? "sm:max-w-2xl"
+    ? "sm:max-w-3xl"
     : dialog === "move"
       ? "sm:max-w-sm"
       : dialog === "commands"

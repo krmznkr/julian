@@ -207,7 +207,7 @@ const search = (model: Model, h: Builder) => {
         )
         .children(
           h.span.class("sr-only").children("Commands"),
-          h.kbd.class("font-mono").children("K"),
+          h.kbd.class("rounded border border-border px-1 font-mono").children("K"),
         ),
       h.span
         .attr("aria-live", "polite")
@@ -233,9 +233,7 @@ const topBarTrailing = (model: Model, h: Builder) => [
 
 const topbar = (model: Model, h: Builder) =>
   h.header
-    .class(
-      "sticky top-0 z-30 border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
-    )
+    .class("sticky top-0 z-30 border-b border-border/40 bg-background")
     .style({ paddingTop: "var(--titlebar-height)" })
     .children(
       h.div
@@ -270,36 +268,40 @@ const topbar = (model: Model, h: Builder) =>
         ),
     );
 
+const demoButton = (h: Builder, extra = "") =>
+  h.button
+    .attr("type", "button")
+    .class(cn("inline-flex h-8 shrink-0 items-center rounded-md px-2.5 font-medium", extra));
+
 const demoBanner = (model: Model, h: Builder) =>
   h.div
     .class(
-      "flex flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 text-xs md:justify-center md:gap-x-3 md:gap-y-1 md:px-6 md:py-1.5 md:text-center md:text-sm",
+      "flex flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 md:flex-nowrap md:gap-3 md:px-4 md:py-1.5 xl:p-0",
     )
     .children(
       h.p
         .class(
-          "min-w-40 flex-1 text-xs leading-[14px] text-foreground/80 md:contents md:text-sm md:leading-5 md:text-muted-foreground",
+          "min-w-40 flex-1 leading-[14px] text-foreground/80 md:flex md:min-w-0 md:items-center md:gap-3 md:leading-5 xl:flex-none",
         )
         .children(
           h.span
             .class(
-              "font-semibold text-foreground md:rounded-full md:bg-background md:px-2.5 md:py-0.5 md:text-xs md:text-[var(--accent-brand-text)] md:ring-1 md:ring-[var(--accent-brand)]/40",
+              "font-semibold text-foreground md:rounded-md md:bg-[var(--accent-brand)]/10 md:px-2 md:py-0.5 md:text-[var(--accent-brand-text)]",
             )
             .children("Demo · Sample data"),
           h.span.class("md:hidden").children(". Changes stay here. "),
-          h.span.class("hidden md:inline").children("Try it here. Changes stay in this demo."),
+          h.span.class("hidden md:inline").children("Changes stay in this demo."),
           h.a
             .attr("href", "/home")
-            .class("text-foreground underline underline-offset-2 md:text-xs")
+            .class("text-foreground underline underline-offset-2")
             .children("About Julian"),
         ),
-      h.button
-        .attr("type", "button")
+      demoButton(
+        h,
+        "bg-foreground text-background transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60 max-md:px-2",
+      )
         .disabled(model.connecting)
         .on("click", act("connect"))
-        .class(
-          "inline-flex h-8 shrink-0 items-center rounded-full bg-foreground px-2 text-xs font-medium text-background transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60 md:h-7 md:px-3.5",
-        )
         .children(model.connecting ? "Connecting…" : "Connect my Google Calendar"),
     );
 
@@ -307,12 +309,17 @@ const demoHud = (model: Model, h: Builder) =>
   h.div
     .attr("data-demo-controls", "")
     .class(
-      "flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 pt-0.5 pb-1 text-xs md:px-4 md:py-1.5",
+      "flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 pt-0.5 pb-1 md:px-4 md:py-1.5 xl:flex-1 xl:flex-nowrap xl:p-0",
     )
     .children(
       h.p
         .attr("aria-live", "polite")
-        .class(cn("min-w-0 text-muted-foreground", !model.tourRunning && "max-md:sr-only"))
+        .class(
+          cn(
+            "min-w-0 text-muted-foreground xl:flex-1 xl:truncate xl:text-right",
+            !model.tourRunning && "max-md:sr-only",
+          ),
+        )
         .children(
           model.tourRunning
             ? [
@@ -321,32 +328,31 @@ const demoHud = (model: Model, h: Builder) =>
                   .children(`Tour ${Math.min(3, Math.max(1, model.tour))}/3`),
                 TOUR_CAPTIONS[Math.min(2, Math.max(0, model.tour - 1))] ?? "",
               ]
-            : "Your turn. Click a day to explore, or add a sample event.",
+            : "Click a day to explore, or add a sample event.",
         ),
-      h.div.class("flex min-w-0 flex-wrap items-center gap-1.5 md:shrink-0 md:gap-2").children(
-        h.button
-          .attr("type", "button")
-          .on("click", act("tour"))
-          .class(
-            "inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 font-medium hover:bg-accent md:h-auto md:py-1.5",
-          )
-          .children(model.tourRunning ? "Try it now" : "Watch 15s tour"),
-        h.button
-          .attr("type", "button")
-          .on("click", act("create"))
-          .class(
-            "inline-flex h-8 items-center rounded-md bg-foreground px-2.5 font-medium text-background md:h-auto md:py-1.5",
-          )
-          .children("Add sample event"),
-        h.button
-          .attr("type", "button")
-          .on("click", act("reset-demo"))
-          .class(
-            "inline-flex h-8 items-center rounded-md px-2 underline underline-offset-2 md:h-auto md:py-1.5",
-          )
-          .children("Reset demo"),
-      ),
+      h.div
+        .class("flex min-w-0 flex-wrap items-center gap-1.5 md:shrink-0 xl:flex-nowrap")
+        .children(
+          demoButton(h, "border border-border bg-background hover:bg-accent")
+            .on("click", act("tour"))
+            .children(model.tourRunning ? "Stop tour" : "Watch 15s tour"),
+          demoButton(h, "border border-border bg-background hover:bg-accent")
+            .on("click", act("create"))
+            .children("Add sample event"),
+          demoButton(h, "text-foreground hover:bg-accent")
+            .on("click", act("reset-demo"))
+            .children("Reset demo"),
+        ),
     );
+
+// One line where it fits, so the demo leaves room for all twelve months.
+const demoBar = (model: Model, h: Builder) =>
+  h.div
+    .attr("data-app-chrome", "")
+    .class(
+      "border-b border-border/60 text-xs print:hidden xl:flex xl:items-center xl:gap-4 xl:bg-muted/40 xl:px-4 xl:py-1.5",
+    )
+    .children(demoBanner(model, h), demoHud(model, h));
 
 const errorToast = (model: Model, h: Builder) =>
   model.error &&
@@ -371,13 +377,12 @@ const errorToast = (model: Model, h: Builder) =>
 
 const refreshNotice = (model: Model, h: Builder) =>
   isLoading(model) &&
-  model.hydrated &&
   h.div
-    .class("pointer-events-none absolute top-4 right-4 z-20")
+    .class("loading-notice pointer-events-none absolute top-4 right-4 z-20")
     .children(
       h.div
         .class(
-          "inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur",
+          "inline-flex items-center gap-2 rounded-full border border-border/70 bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm",
         )
         .children(
           h.span.class("size-2 animate-pulse rounded-full bg-primary/70"),
@@ -388,16 +393,12 @@ const refreshNotice = (model: Model, h: Builder) =>
 const calendarScreen = (model: Model, h: Builder) =>
   h.div.class("flex h-[100svh] flex-col overflow-hidden bg-background text-foreground").children(
     h.div.class("print:hidden").attr("data-app-chrome", "").children(topbar(model, h)),
-    model.page === "demo" &&
-      h.div
-        .class("print:hidden")
-        .attr("data-app-chrome", "")
-        .children(demoBanner(model, h), demoHud(model, h)),
+    model.page === "demo" && demoBar(model, h),
     h.div.class("flex min-h-0 flex-1 overflow-hidden").children(
       h.aside
         .class(
           cn(
-            "relative hidden shrink-0 flex-col bg-card transition-all duration-200 print:hidden md:flex",
+            "relative hidden shrink-0 flex-col bg-card print:hidden md:flex",
             model.sidebarCollapsed
               ? "w-0 border-r border-transparent"
               : "w-72 border-r border-border/60",
@@ -410,7 +411,7 @@ const calendarScreen = (model: Model, h: Builder) =>
           h.div
             .class(
               cn(
-                "scrollbar-minimal h-full transition-opacity duration-200",
+                "scrollbar-minimal h-full",
                 model.sidebarCollapsed
                   ? "pointer-events-none overflow-hidden px-0 py-0 opacity-0"
                   : "overflow-y-auto px-4 py-4",
@@ -435,13 +436,7 @@ const calendarScreen = (model: Model, h: Builder) =>
                 .children(
                   errorToast(model, h),
                   refreshNotice(model, h),
-                  !model.hydrated
-                    ? h.div
-                        .class(
-                          "flex h-full items-center justify-center text-sm text-muted-foreground",
-                        )
-                        .children("Loading calendar...")
-                    : gridView(model, h),
+                  gridView(model, h),
                   h.p
                     .class("sr-only")
                     .attr("role", "status")

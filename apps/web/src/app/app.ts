@@ -634,10 +634,6 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
   return { model };
 };
 
-// The grid replaces the loading screen, so it has yet to scroll to its day.
-const firstReveal = (model: Model) =>
-  RevealDate.make({ date: model.date, focus: true, wholeYear: true });
-
 export const update = (model: Model, message: Message): Result =>
   Message.match(message, {
     Booted: ({
@@ -650,7 +646,6 @@ export const update = (model: Model, message: Message): Result =>
       fontSize,
       density,
       platform,
-      reducedMotion,
     }) => {
       const entered = enterRoute(
         {
@@ -662,23 +657,16 @@ export const update = (model: Model, message: Message): Result =>
           fontSize,
           density,
           platform,
-          reducedMotion,
         },
         href,
         connected,
       );
-      const autoplay = entered.model.page === "demo" && width >= 1024 && !reducedMotion;
       return {
         model: {
           ...entered.model,
           sidebarCollapsed: entered.model.page === "demo" ? false : entered.model.sidebarCollapsed,
-          tourRunning: autoplay,
         },
-        commands: [
-          ...(entered.commands ?? []),
-          Preference.make({ key: "theme", value: theme }),
-          ...(autoplay ? [TourTick.make({ step: 1, millis: 300 })] : []),
-        ],
+        commands: [...(entered.commands ?? []), Preference.make({ key: "theme", value: theme })],
       };
     },
     ChangedUrl: ({ href }) => enterRoute(model, href, model.page === "calendar"),
@@ -718,7 +706,7 @@ export const update = (model: Model, message: Message): Result =>
       const loading = loadMissing(next);
       return {
         model: loading.model,
-        commands: [...(model.hydrated ? [] : [firstReveal(next)]), ...(loading.commands ?? [])],
+        commands: loading.commands ?? [],
       };
     },
     // A year loading ahead fails quietly, and scrolling on asks for it again. One on
@@ -727,14 +715,15 @@ export const update = (model: Model, message: Message): Result =>
     FailedLoad: ({ id, year, error }) => {
       if (id !== model.loadId || year !== model.loadingYear) return { model };
       if (!yearsOnScreen(model).includes(year)) return { model: { ...model, loadingYear: null } };
-      const next = {
-        ...model,
-        loadingYear: null,
-        failedYears: [...model.failedYears, year],
-        hydrated: true,
-        error: model.hydrated ? `Could not load ${year}: ${error}` : error,
+      return {
+        model: {
+          ...model,
+          loadingYear: null,
+          failedYears: [...model.failedYears, year],
+          hydrated: true,
+          error: model.hydrated ? `Could not load ${year}: ${error}` : error,
+        },
       };
-      return { model: next, commands: model.hydrated ? [] : [firstReveal(next)] };
     },
     SubmittedCommand: () => {
       const match = commandMatches(model)[0];

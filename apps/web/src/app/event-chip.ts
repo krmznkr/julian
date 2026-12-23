@@ -163,7 +163,7 @@ export const rowEventChip = (
         .attr("aria-hidden", "true")
         .class(
           cn(
-            "absolute inset-y-px left-0 rounded-[3px] border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_20%,var(--background))] group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_32%,var(--background))] dark:bg-[color-mix(in_srgb,var(--event-accent-color)_30%,var(--background))] dark:group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_42%,var(--background))]",
+            "absolute inset-y-[0.5px] left-0 rounded-[3px] border-l-[3px] border-[var(--event-accent-color)] bg-[color-mix(in_srgb,var(--event-accent-color)_20%,var(--background))] group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_32%,var(--background))] dark:bg-[color-mix(in_srgb,var(--event-accent-color)_42%,var(--background))] dark:group-hover:bg-[color-mix(in_srgb,var(--event-accent-color)_54%,var(--background))]",
             continued && "rounded-l-none border-l-0",
             continues && "rounded-r-none",
           ),

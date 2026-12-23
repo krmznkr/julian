@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Julian lays out your Google Calendar as twelve months side by side, so trips, projects, and holidays read at a glance. Try the live demo, no sign-in needed."
+      content="Julian draws your Google Calendar as twelve rows, one per month, so trips, projects, and holidays read at a glance. Try the live demo, no sign-in needed."
     />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="googlebot" content="noindex, nofollow" />
@@ -21,59 +21,97 @@
     <!-- @header -->
     <main>
       <section class="hero">
-        <p class="eyebrow">A year view for Google Calendar</p>
         <h1>Your whole year on one screen.</h1>
-        <p class="lede">
-          Julian lays out twelve months side by side so trips, projects, and holidays read as shapes
-          instead of scattered boxes. It runs in your browser and talks to Google directly.
-        </p>
-        <p class="actions">
-          <a class="button primary" href="/demo">Try the live demo</a>
-          <a class="button" href="https://github.com/krmznkr/julian">Read the source</a>
-        </p>
-        <p class="note">
-          The demo is the real app on sample data. Connect your Google Calendar from there when you
-          are ready.
-        </p>
+        <div class="intro">
+          <p class="lede">
+            Julian draws your Google Calendar as twelve rows, one per month. Trips, projects and
+            holidays become bars you can read at a glance.
+          </p>
+          <p class="actions">
+            <a class="button primary" href="/demo">Try the live demo</a>
+            <a class="button" href="https://github.com/krmznkr/julian">Read the source</a>
+          </p>
+          <p class="note">The demo is the real app on sample data. No sign-in.</p>
+        </div>
       </section>
 
-      <section class="features" aria-labelledby="features-title">
-        <h2 id="features-title">What it does</h2>
+      <section class="year" aria-label="Sample year">
+        <fieldset class="filter">
+          <legend>Show</legend>
+          <label><input type="radio" name="show" value="all" checked />Everything</label>
+          <label class="trip"><input type="radio" name="show" value="trip" />Trips</label>
+          <label class="work"><input type="radio" name="show" value="work" />Work</label>
+          <label class="family"><input type="radio" name="show" value="family" />Family</label>
+          <label class="personal"><input type="radio" name="show" value="personal" />Personal</label>
+        </fieldset>
+        <!-- @board -->
+      </section>
+
+      <section class="reading" aria-labelledby="reading-title">
+        <h2 id="reading-title">Laid out for reading a year</h2>
         <ul>
           <li>
-            <h3>Twelve months, one grid</h3>
+            <h3>Weekends line up</h3>
             <p>
-              Multi-day events become bars across the days they cover, in lanes that never overlap.
+              Each month starts on its real weekday, so weekends form straight bands and a free one
+              is easy to spot.
             </p>
           </li>
           <li>
-            <h3>Find anything</h3>
+            <h3>Long events stay whole</h3>
             <p>
-              Press <kbd>/</kbd> to filter the year by text; matches stay highlighted in the grid.
+              Three weeks away is one bar, not three rows of boxes. Short events lie on top of long
+              ones instead of hiding under them.
             </p>
           </li>
           <li>
-            <h3>Plan by moving things</h3>
+            <h3>The years run on</h3>
             <p>
-              Drag an all-day event to another day, or move it with the keyboard. Changes go
-              straight to Google Calendar.
+              Keep scrolling past December. Julian covers 1970 to 2100 and loads events as you reach
+              them.
             </p>
-          </li>
-          <li>
-            <h3>Keyboard first, touch friendly</h3>
-            <p>
-              Arrow keys walk the grid, a command palette does the rest, and it works on a phone.
-            </p>
-          </li>
-          <li>
-            <h3>Prints on one page</h3>
-            <p>Print the year as a single landscape sheet for the wall or the fridge.</p>
-          </li>
-          <li>
-            <h3>No server-side data</h3>
-            <p>Your calendar goes from Google to your browser. Julian has no database.</p>
           </li>
         </ul>
+      </section>
+
+      <section class="split" aria-labelledby="keys-title">
+        <div>
+          <h2 id="keys-title">Plan without the mouse</h2>
+          <p>
+            Every action has a key, and the browser’s own shortcuts keep working. With a mouse, drag
+            an all-day event to another day. On a phone, tap.
+          </p>
+          <p>Changes go straight to Google Calendar, and roll back if Google refuses them.</p>
+        </div>
+        <dl class="keys">
+          <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Walk through the days</dd></div>
+          <div><dt><kbd>/</kbd></dt><dd>Filter the year by text</dd></div>
+          <div><dt><kbd>N</kbd></dt><dd>Add an event on the active day</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Move the open event to another day</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>Back to today</dd></div>
+          <div><dt><kbd>K</kbd></dt><dd>Every other command</dd></div>
+        </dl>
+      </section>
+
+      <section class="split paper" aria-labelledby="paper-title">
+        <!-- @sheet -->
+        <div>
+          <h2 id="paper-title">One page for the fridge</h2>
+          <p>
+            Print any year and it comes out as twelve columns on a single landscape sheet, in the
+            same colors as on screen.
+          </p>
+        </div>
+      </section>
+
+      <section class="private" aria-labelledby="private-title">
+        <h2 id="private-title">Your events go from Google to your browser. Nowhere else.</h2>
+        <p>
+          Julian has no database and keeps no copy of your calendar.
+          <a href="/privacy">Read what it asks Google for</a>, or check
+          <a href="https://github.com/krmznkr/julian">the source</a>.
+        </p>
+        <p class="actions"><a class="button primary" href="/demo">Open the demo</a></p>
       </section>
     </main>
     <!-- @footer -->

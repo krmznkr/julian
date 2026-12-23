@@ -4,6 +4,7 @@
 // in vite.config.ts replaces them with the partials below, so the output is
 // static HTML with no client JavaScript.
 import { GOOGLE_SCOPES } from "@julian/google/config";
+import { renderBoard, renderSheet } from "./year-board.ts";
 
 const REPOSITORY_URL = "https://github.com/krmznkr/julian";
 export const ISSUES_URL = `${REPOSITORY_URL}/issues`;
@@ -56,6 +57,8 @@ const PARTIALS: Readonly<Record<string, () => string>> = {
   header: () => header,
   footer: () => footer,
   scopes: () => renderScopes(),
+  board: renderBoard,
+  sheet: renderSheet,
 };
 
 export function renderPartials(html: string): string {
