@@ -203,7 +203,7 @@ There is no Julian database.
 
 ## Observability
 
-Telemetry is disabled locally, in PR previews and on nightly. It runs only in a
+Telemetry is disabled locally and on nightly. It runs only in a
 stable production build on `julian.krmznkr.com`. No telemetry credentials are
 needed for development. Privacy controls and private deployment source maps are
 documented in [`observability.md`](observability.md).

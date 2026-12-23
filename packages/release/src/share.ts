@@ -8,8 +8,7 @@ import type { Channel } from "./index.ts";
 
 const STABLE_ORIGIN = "https://julian.krmznkr.com";
 
-// Previews deploy to per-PR URLs the build does not know, and local builds have
-// no public origin, so both point at stable.
+// Local builds have no public origin, so they point at stable.
 export const siteOrigin = (channel: Channel): string =>
   channel === "nightly" ? "https://julian-nightly.krmznkr.com" : STABLE_ORIGIN;
 

@@ -10,7 +10,7 @@ flowchart LR
   render["infra/src/wrangler.ts<br/>renderWranglerConfig()"]
   jsonc["apps/edge/wrangler.jsonc<br/>(generated, checked in)"]
   stack["infra/alchemy.run.ts<br/>Alchemy stack"]
-  wrangler["wrangler<br/>versions, gradual deploys,<br/>preview aliases, rollback"]
+  wrangler["wrangler<br/>versions, gradual deploys,<br/>rollback"]
   cf["Cloudflare account 93527…"]
 
   config --> render --> jsonc --> wrangler --> cf
@@ -34,8 +34,7 @@ flowchart LR
 
 The release flow in [`releasing.md`](releasing.md) depends on things only
 wrangler does: `wrangler versions upload` + `versions deploy` for gradual
-rollout, `--preview-alias` for PR previews, per-deploy `--var` for
-`APP_VERSION`/`APP_CHANNEL`/`APP_COMMIT`, and `wrangler rollback`. If Alchemy
+rollout, per-deploy `--var` for `APP_VERSION`/`APP_CHANNEL`/`APP_COMMIT`, and `wrangler rollback`. If Alchemy
 also owned the Worker scripts, every Alchemy apply would deploy a new version at
 100% and race those flows. So Alchemy owns the zone, and the Worker shape lives
 in `config.ts` and is rendered into `apps/edge/wrangler.jsonc`.
@@ -95,7 +94,7 @@ wrangler file. `alchemy plan` needs a token.
    `nightly` GitHub environments and remove the repository-level secret, so only
    deploy jobs can read it.
 2. **Create the least-privilege `CLOUDFLARE_PREVIEW_TOKEN`** repository secret
-   for PR previews and plans: Workers Scripts Edit, Account Settings Read, Zone
+   for the plans on PRs: Workers Scripts Edit, Account Settings Read, Zone
    Read, Bot Management Read and Secrets Store Read. No DNS, route or zone-settings
    edit.
 3. **Bootstrap the state store** once from a laptop with that token:

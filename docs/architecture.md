@@ -336,7 +336,7 @@ load-bearing control.
 flowchart LR
   pr["Pull request / main push"]
   ci["CI<br/>install → typecheck → tests → build"]
-  trigger["PR preview / nightly cron /<br/>release tag"]
+  trigger["Nightly cron /<br/>release tag"]
   prodBuild["Channel Vite build<br/>public Google client ID + version"]
   secretScan["Fail if dist contains<br/>a GOCSPX client secret"]
   wrangler["Wrangler upload / deploy"]
@@ -352,7 +352,7 @@ into `apps/web/dist`, the Worker's single assets directory. Workers static
 assets serves `home.html` at `/home`, so no second binding or routing table is
 needed, and the client-secret scan covers both sites. The web build produces
 separate chunks for Effect (with Effect UI) and observability. CI runs type checks, tests, and a build. Each release channel
-(preview, nightly, stable) builds again with the public OAuth client ID and its
+(nightly, stable) builds again with the public OAuth client ID and its
 version metadata, scans the output for a Google client-secret pattern, and only
 then uploads or deploys. Channels, gradual rollout and rollback are described in
 [`releasing.md`](releasing.md).

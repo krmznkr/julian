@@ -17,7 +17,7 @@ const perWorker = (channel: Channel) => {
   const worker = WORKERS[channel];
   return {
     name: worker.name,
-    preview_urls: worker.previewUrls,
+    preview_urls: false,
     vars: {
       GOOGLE_CLIENT_ID,
       APP_VERSION: "unknown",

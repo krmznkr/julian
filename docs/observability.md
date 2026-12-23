@@ -11,7 +11,7 @@ properties when querying Julian and leave the other apps' settings alone.
 `packages/observability` is shared by the calendar app and the static home, privacy
 and terms pages. It imports the SDKs only for a production build with
 `APP_CHANNEL=stable` served from `https://julian.krmznkr.com`. Development,
-nightly, PR previews, local production builds and unknown hosts send nothing.
+nightly, local production builds and unknown hosts send nothing.
 Blocked SDK downloads never prevent the calendar from mounting.
 
 The configuration follows the public `krmznkr/me` setup, with stricter payload
@@ -75,8 +75,8 @@ tokens in a `VITE_` variable or the browser bundle.
 
 Nightly and Deploy stable set the build-only `JULIAN_SOURCEMAPS=true` flag.
 Vite generates hidden source maps for both the app and marketing scripts.
-Turborepo includes that flag in its build cache key. Normal local, CI and
-preview builds generate no maps.
+Turborepo includes that flag in its build cache key. Normal local and CI
+builds generate no maps.
 
 After the build, the workflows run the pinned `@sentry/cli` through
 `bun run --cwd apps/web sentry:sourcemaps`. It injects debug IDs and uploads
@@ -96,7 +96,7 @@ is required for ordinary development.
 Privacy regression tests feed calendar titles, emails and OAuth secrets into
 request URLs, fragments, errors, stack frames, contexts, span data, streamed
 span attributes and PostHog properties. One test runs the real SDK with the
-production options and checks every envelope it would send. Production-gate tests cover local, preview, nightly and unknown
+production options and checks every envelope it would send. Production-gate tests cover local, nightly and unknown
 hosts. SDK configuration tests lock down the disabled collection features.
 
 After a stable release, the release owner should:
@@ -111,7 +111,7 @@ After a stable release, the release owner should:
    sampled at 5%, so this can take several page loads.
 5. Check PostHog Activity for `$pageview` with `app=julian` and
    `environment=production`; inspect properties for the documented allowlist.
-6. Check that nightly and PR previews send no telemetry.
+6. Check that nightly sends no telemetry.
 
 Ingestion and source-map processing require the deployment to run. Local tests
 cannot prove either service accepted events. Because anonymous IDs disappear

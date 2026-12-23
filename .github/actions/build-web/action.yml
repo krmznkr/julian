@@ -6,12 +6,8 @@ description: >
 
 inputs:
   channel:
-    description: stable | nightly | preview
+    description: stable | nightly
     required: true
-  pr-number:
-    description: Pull request number (preview channel only)
-    required: false
-    default: ""
 
 outputs:
   version:
@@ -37,14 +33,12 @@ runs:
       shell: bash
       env:
         APP_CHANNEL: ${{ inputs.channel }}
-        APP_PR_NUMBER: ${{ inputs.pr-number }}
       run: bun packages/release/src/cli.ts | tee -a "$GITHUB_OUTPUT"
     # The client ID is a public OAuth identifier; the confidential secret lives
     # only in the Worker secret store.
     - shell: bash
       env:
         APP_CHANNEL: ${{ inputs.channel }}
-        APP_PR_NUMBER: ${{ inputs.pr-number }}
         VITE_GOOGLE_CLIENT_ID: 151900009012-fevbjvlejmju4lva9brr5lmufp5q4g0s.apps.googleusercontent.com
       run: bun run build
     # The Google client secret must never appear in the static bundle. apps/web/dist

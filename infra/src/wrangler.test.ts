@@ -58,7 +58,7 @@ describe("wranglerConfig", () => {
     });
     expect(config).toMatchObject({
       name: "julian",
-      preview_urls: true,
+      preview_urls: false,
       workers_dev: false,
       vars: { APP_CHANNEL: "dev" },
       routes: [{ pattern: "julian.krmznkr.com", custom_domain: true }],
