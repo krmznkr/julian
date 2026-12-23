@@ -182,9 +182,9 @@ describe("I/O commands", () => {
     Effect.gen(function* () {
       const browser = yield* CalendarPorts;
       const data = yield* browser.source(true).load(2026, true);
-      const task = data.events.find((item) => item.calendarId === "__google_tasks__")!;
+      const birthday = data.events.find((item) => item.calendarId === "demo-birthdays")!;
       expect(
-        (yield* Effect.flip(browser.api(true).deleteEvent(task.calendarId, task.id)))._tag,
+        (yield* Effect.flip(browser.api(true).deleteEvent(birthday.calendarId, birthday.id)))._tag,
       ).toBe("CalendarFailure");
       expect(
         (yield* Effect.flip(browser.api(true).deleteEvent("demo-personal", "missing")))._tag,

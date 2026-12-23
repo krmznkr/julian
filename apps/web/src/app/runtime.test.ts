@@ -111,7 +111,7 @@ describe("the mounted application", () => {
     const checks = document.querySelectorAll<HTMLInputElement>(
       '#app-dialog input[type="checkbox"]',
     );
-    expect(checks).toHaveLength(6);
+    expect(checks).toHaveLength(5);
     checks[3]!.click();
     await frames();
     expect(checks[3]!.checked).toBe(false);

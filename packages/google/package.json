@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Effect services for Google OAuth, Calendar, and Tasks, with live and test layers.",
+  "description": "Effect services for Google OAuth and Calendar, with live and test layers.",
   "exports": {
     "./*": "./src/*.ts"
   },

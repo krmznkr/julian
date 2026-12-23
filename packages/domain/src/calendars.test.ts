@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDefaultWritableCalendar, isWritableCalendar, TASKS_CALENDAR_ID } from "./index";
+import { getDefaultWritableCalendar, isWritableCalendar } from "./index";
 import type { CalendarSummary } from "./index";
 
 function calendar(overrides: Partial<CalendarSummary> & { id: string }): CalendarSummary {
@@ -14,9 +14,8 @@ describe("isWritableCalendar", () => {
     expect(isWritableCalendar(calendar({ id: "d", accessRole: null }))).toBe(true);
   });
 
-  it("rejects readers, the tasks calendar, and missing calendars", () => {
+  it("rejects readers and missing calendars", () => {
     expect(isWritableCalendar(calendar({ id: "a", accessRole: "reader" }))).toBe(false);
-    expect(isWritableCalendar(calendar({ id: TASKS_CALENDAR_ID }))).toBe(false);
     expect(isWritableCalendar(undefined)).toBe(false);
     expect(isWritableCalendar(null)).toBe(false);
   });
@@ -33,7 +32,6 @@ describe("getDefaultWritableCalendar", () => {
     expect(
       getDefaultWritableCalendar([
         calendar({ id: "primary", primary: true, accessRole: "reader" }),
-        calendar({ id: TASKS_CALENDAR_ID }),
         writable,
       ]),
     ).toBe(writable);

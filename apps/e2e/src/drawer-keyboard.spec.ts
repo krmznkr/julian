@@ -44,7 +44,7 @@ for (const width of [320, 412, 767]) {
         await openWithKeyboard(page);
         const panel = drawer(page);
         const connect = panel.getByRole("button", { name: "Connect Google Calendar" });
-        const tasks = panel.getByRole("checkbox", { name: "Tasks" });
+        const lastCalendar = panel.getByRole("checkbox", { name: "Birthdays" });
         await expect(connect).toBeFocused();
         await expect(page.locator("#main-content")).toHaveAttribute("inert", "");
 
@@ -53,11 +53,11 @@ for (const width of [320, 412, 767]) {
           await page.keyboard.press("Tab");
           await focusInsideDrawer(page);
         }
-        await tasks.focus();
+        await lastCalendar.focus();
         await page.keyboard.press("Tab");
         await expect(connect).toBeFocused();
         await page.keyboard.press("Shift+Tab");
-        await expect(tasks).toBeFocused();
+        await expect(lastCalendar).toBeFocused();
 
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();

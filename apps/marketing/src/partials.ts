@@ -15,8 +15,6 @@ export const SCOPE_PURPOSES: Readonly<Record<string, string>> = {
     "list your calendars and read their events for the year on screen",
   "https://www.googleapis.com/auth/calendar.events":
     "create, rename, move, and delete events when you ask it to",
-  "https://www.googleapis.com/auth/tasks.readonly":
-    "show your incomplete Google Tasks with due dates (read-only)",
 };
 
 const escapeHtml = (text: string) =>

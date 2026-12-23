@@ -173,7 +173,7 @@ describe("application lifecycle", () => {
       year: 2026,
       ...demo,
       selectedCalendarIds: seed.selectedCalendarIds,
-      failures: [{ source: "Tasks", message: "Offline" }],
+      failures: [{ source: "calendar:work", message: "Offline" }],
     });
     expect(update(seed, answer).model).toBe(seed);
     const success = update(loading, answer).model;
@@ -444,7 +444,7 @@ describe("keyboard and dialog behavior", () => {
     expect(update(drawer, Message.ChangedViewport({ width: 1000 })).model.dialog).toBe("none");
   });
   it("opens editing only for writable events", () => {
-    const readonly = seed.events.find((event) => event.calendarId === "__google_tasks__")!;
+    const readonly = seed.events.find((event) => event.calendarId === "demo-birthdays")!;
     const selected = { ...seed, selectedKey: eventKey(readonly) };
     expect(action(selected, "edit").model.dialog).toBe("none");
     expect(action(selected, "move").model.dialog).toBe("none");

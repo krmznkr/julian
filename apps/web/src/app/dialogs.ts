@@ -129,7 +129,7 @@ const eventDetail = (model: Model, event: Event | undefined, h: Builder) => {
           event.allDay &&
           detailAction(h, CalendarArrowUp, "Move to another day", "move", { hint: "M" }),
         writable && detailAction(h, Pencil, "Edit event", "edit", { hint: "E" }),
-        (event.htmlLink || event.calendarId === "__google_tasks__") &&
+        event.htmlLink &&
           detailAction(h, ExternalLink, "Open in Google Calendar", "open-event", {
             hint: "Enter",
           }),

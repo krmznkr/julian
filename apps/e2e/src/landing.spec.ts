@@ -7,7 +7,7 @@ test("the landing page runs the live demo with sample data", async ({ demo: page
   await expect(page.getByRole("spinbutton", { name: "Year" })).toHaveValue(String(YEAR));
 
   const calendars = page.getByRole("complementary");
-  for (const name of ["Personal", "Work", "Family", "Travel", "Birthdays", "Tasks"]) {
+  for (const name of ["Personal", "Work", "Family", "Travel", "Birthdays"]) {
     await expect(calendars.getByRole("checkbox", { name })).toBeChecked();
   }
   await expect(yearGrid(page).getByRole("button").first()).toBeVisible();

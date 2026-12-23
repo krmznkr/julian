@@ -14,7 +14,6 @@ import { Config, Context, Effect, Layer } from "effect";
 export const GOOGLE_SCOPES: ReadonlyArray<string> = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/tasks.readonly",
 ];
 
 // The redirect URI is derived from where the app is actually served rather than
@@ -37,7 +36,7 @@ export interface AppConfigShape {
   // can disable backoff instead of driving a TestClock through it.
   readonly retryTimes: number;
   // Upper bound on concurrent Google API requests. A year load fans out per
-  // calendar and per task list; unbounded fan-out would burst dozens of
+  // calendar; unbounded fan-out would burst dozens of
   // simultaneous requests at Google's per-user quota on a busy account.
   readonly apiConcurrency: number;
 }
