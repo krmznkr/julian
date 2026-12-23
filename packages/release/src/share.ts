@@ -2,15 +2,9 @@
 //
 // Each page keeps its own `<title>` and `<meta name="description">`; the build
 // replaces the page's `<!-- @share -->` marker with preview tags that repeat
-// them, so the two can never disagree. Preview bots need absolute URLs, and
-// the origin follows the build's release channel.
-import type { Channel } from "./index.ts";
-
-const STABLE_ORIGIN = "https://julian.krmznkr.com";
-
-// Local builds have no public origin, so they point at stable.
-export const siteOrigin = (channel: Channel): string =>
-  channel === "nightly" ? "https://julian-nightly.krmznkr.com" : STABLE_ORIGIN;
+// them, so the two can never disagree. Preview bots need absolute URLs, so
+// every build, local ones included, points at the production site.
+export const SITE_ORIGIN = "https://julian.krmznkr.com";
 
 export const SHARE_IMAGE = {
   path: "/og-image.png",

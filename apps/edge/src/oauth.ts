@@ -15,10 +15,7 @@ const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 // rejected before we ever talk to Google. Local dev servers are allowed only
 // on the dev channel. This is browser hygiene, not authentication: a
 // non-browser client can send any Origin it likes.
-const DEPLOYED_ORIGINS: ReadonlySet<string> = new Set([
-  "https://julian.krmznkr.com",
-  "https://julian-nightly.krmznkr.com",
-]);
+const DEPLOYED_ORIGINS: ReadonlySet<string> = new Set(["https://julian.krmznkr.com"]);
 const LOCAL_ORIGINS: ReadonlySet<string> = new Set([
   "http://localhost:3000",
   "http://localhost:5173",

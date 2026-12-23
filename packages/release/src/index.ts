@@ -1,8 +1,6 @@
 // The product carries one semver version (root package.json, bumped by
-// release-please). Every other channel derives a prerelease of the *next minor*
-// from it, so nightly builds always sort above the last stable one
-// and below the release they are heading towards.
-export const CHANNELS = ["stable", "nightly", "dev"] as const;
+// release-please). A local or CI build marks it as dev and adds the commit.
+export const CHANNELS = ["stable", "dev"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export interface BuildInfo {
@@ -15,37 +13,15 @@ export interface BuildInput {
   readonly baseVersion: string;
   readonly channel: Channel;
   readonly commit: string;
-  readonly date: Date;
 }
-
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 
 export const parseChannel = (value: string | undefined): Channel =>
   CHANNELS.find((channel) => channel === value) ?? "dev";
 
-export const nextMinor = (version: string): string => {
-  const match = SEMVER.exec(version);
-  if (match === null) throw new Error(`Not a release version: ${version}`);
-  return `${match[1]}.${Number(match[2]) + 1}.0`;
-};
-
 export const shortCommit = (sha: string): string => sha.trim().slice(0, 7) || "unknown";
 
-// YYYYMMDD in UTC, so a nightly is named after the day the cron fired.
-export const nightlyStamp = (date: Date): string =>
-  date.toISOString().slice(0, 10).replaceAll("-", "");
-
-export const appVersion = ({ baseVersion, channel, commit, date }: BuildInput): string => {
-  const sha = shortCommit(commit);
-  switch (channel) {
-    case "stable":
-      return baseVersion;
-    case "nightly":
-      return `${nextMinor(baseVersion)}-nightly.${nightlyStamp(date)}+${sha}`;
-    case "dev":
-      return `${baseVersion}-dev+${sha}`;
-  }
-};
+export const appVersion = ({ baseVersion, channel, commit }: BuildInput): string =>
+  channel === "stable" ? baseVersion : `${baseVersion}-dev+${shortCommit(commit)}`;
 
 export const buildInfo = (input: BuildInput): BuildInfo => ({
   version: appVersion(input),
@@ -56,10 +32,9 @@ export const buildInfo = (input: BuildInput): BuildInfo => ({
 // Reads the channel inputs the CI workflows set; anything missing means a local build.
 export const buildInputFromEnv = (
   env: Readonly<Record<string, string | undefined>>,
-  fallback: { readonly baseVersion: string; readonly commit: string; readonly date: Date },
+  fallback: { readonly baseVersion: string; readonly commit: string },
 ): BuildInput => ({
   baseVersion: fallback.baseVersion,
   channel: parseChannel(env.APP_CHANNEL),
   commit: env.APP_COMMIT || fallback.commit,
-  date: fallback.date,
 });

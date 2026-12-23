@@ -1,18 +1,16 @@
 # Releasing
 
-Julian ships from one product version through two channels. Everything here is
+Julian ships from one product version through one channel, stable. Everything here is
 automated by GitHub Actions; the only manual step is merging the release PR.
 
 ```mermaid
 flowchart LR
   pr["Pull request<br/>Conventional Commit title"]
   main["main"]
-  nightly["Nightly 03:00 UTC<br/>julian-nightly.krmznkr.com"]
   rp["release-please PR<br/>version + CHANGELOG"]
   stable["Stable vX.Y.Z<br/>10% → smoke → 100%"]
 
   pr -- squash merge --> main
-  main --> nightly
   main --> rp -- merge --> stable
 ```
 
@@ -38,13 +36,12 @@ flowchart LR
 ## Build metadata
 
 `packages/release` (`@julian/release`) derives the version string for each
-channel from the root version (`next-minor` = minor + 1, patch 0):
+channel from the root version:
 
-| Channel   | Version                               | Example                          |
-| --------- | ------------------------------------- | -------------------------------- |
-| `stable`  | `<version>`                           | `1.4.0`                          |
-| `nightly` | `<next-minor>-nightly.YYYYMMDD+<sha>` | `1.5.0-nightly.20261015+0123456` |
-| `dev`     | `<version>-dev+<sha>`                 | `1.4.0-dev+0123456`              |
+| Channel  | Version               | Example             |
+| -------- | --------------------- | ------------------- |
+| `stable` | `<version>`           | `1.4.0`             |
+| `dev`    | `<version>-dev+<sha>` | `1.4.0-dev+0123456` |
 
 Inputs are the env vars `APP_CHANNEL` and optionally `APP_COMMIT`;
 anything missing means a local `dev` build. Print the values with
@@ -66,12 +63,12 @@ against account `93527c9983d1c08638cb9c1de99f0450` with two tokens:
 
 | Secret                      | Scope                                  | Used by                                              |
 | --------------------------- | -------------------------------------- | ---------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`      | full deploy token (see infrastructure) | jobs in the `production` and `nightly` environments  |
+| `CLOUDFLARE_API_TOKEN`      | full deploy token (see infrastructure) | jobs in the `production` environment                 |
 | `CLOUDFLARE_PREVIEW_TOKEN`  | least privilege, no zone or DNS edit   | the `infra.yml` plan                                 |
 
 Jobs without their token skip with a notice instead of failing. The owner
 should store `CLOUDFLARE_API_TOKEN` as an **environment** secret on
-`production` and `nightly` (and delete the repository-level copy), and create
+`production` (and delete the repository-level copy), and create
 `CLOUDFLARE_PREVIEW_TOKEN`, used only to plan infrastructure changes on PRs, as a
 repository secret with the scopes in [`infrastructure.md`](infrastructure.md#one-time-owner-steps).
 
@@ -82,21 +79,6 @@ It also checks that `/demo` and deep demo links such as
 `/demo/2026?month=10&day=27&details=false` carry the demo title and `og:url`
 `/demo`, that `/2026` keeps the generic shell, and that a missing
 `/demo/nope.js` script is a 404.
-
-### Nightly (03:00 UTC)
-
-`.github/workflows/nightly.yml` (also `workflow_dispatch`) skips when `main`
-still points at the last `nightly-*` tag. Otherwise it deploys the Worker env
-`nightly` (Worker `julian-nightly`, custom domain
-`julian-nightly.krmznkr.com`), tags `nightly-YYYYMMDD` and publishes a GitHub
-prerelease. A second run on the same day replaces that day's nightly.
-
-Before deploying it copies the `GOOGLE_CLIENT_SECRET` GitHub secret into the
-nightly Worker (`wrangler secret put --env nightly`, piped from the environment,
-never printed); without that secret it warns and deploys anyway. Nightly never
-applies the Alchemy stack: production infrastructure changes only through
-**Deploy stable** or a manual **Infra** apply, which share the `alchemy-prod`
-concurrency group.
 
 ### Stable (release PR merged)
 
@@ -161,8 +143,7 @@ check for the new commit.
 One command, from `apps/edge` with a Workers-scoped token:
 
 ```bash
-bun run wrangler rollback                  # production: previous version
-bun run wrangler rollback --env nightly    # nightly
+bun run wrangler rollback    # previous version
 ```
 
 `wrangler rollback <version-id>` targets a specific version; list them with

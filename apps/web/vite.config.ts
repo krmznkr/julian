@@ -2,8 +2,7 @@ import { cpSync, existsSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
-import { currentBuildInfo } from "@julian/release/node";
-import { siteOrigin, withShareMeta, withTitle } from "@julian/release/share";
+import { SITE_ORIGIN, withShareMeta, withTitle } from "@julian/release/share";
 import { renderHeadersFile } from "@julian/security";
 import { buildDefines } from "./build-defines.ts";
 
@@ -46,13 +45,15 @@ const sharePreviews = (): Plugin => ({
     if (index?.type !== "asset" || typeof index.source !== "string") {
       return this.error("index.html is missing from the bundle.");
     }
-    const origin = siteOrigin(currentBuildInfo().channel);
     this.emitFile({
       type: "asset",
       fileName: "demo.html",
-      source: withShareMeta(withTitle(index.source, DEMO_TITLE), { origin, path: "/demo" }),
+      source: withShareMeta(withTitle(index.source, DEMO_TITLE), {
+        origin: SITE_ORIGIN,
+        path: "/demo",
+      }),
     });
-    index.source = withShareMeta(index.source, { origin });
+    index.source = withShareMeta(index.source, { origin: SITE_ORIGIN });
   },
 });
 

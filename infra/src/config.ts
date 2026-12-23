@@ -16,49 +16,23 @@ export const WORKER_SECRETS = ["GOOGLE_CLIENT_SECRET"] as const;
 /** Assets directory, relative to apps/edge. */
 export const ASSETS_DIRECTORY = "../web/dist";
 
-export type Channel = "stable" | "nightly";
-
 interface RateLimit {
   readonly binding: string;
-  /** One namespace per Worker, so nightly traffic never spends production's budget. */
-  readonly namespaceIds: Readonly<Record<Channel, string>>;
+  readonly namespaceId: string;
   readonly limit: number;
   readonly period: 10 | 60;
 }
 
 export const RATE_LIMITS: ReadonlyArray<RateLimit> = [
   // Whole-site abuse cap: generous for humans, throttles volumetric scraping.
-  {
-    binding: "SITE_RATELIMIT",
-    namespaceIds: { stable: "1001", nightly: "2001" },
-    limit: 240,
-    period: 60,
-  },
+  { binding: "SITE_RATELIMIT", namespaceId: "1001", limit: 240, period: 60 },
   // Tight cap on the OAuth proxy so nobody can hammer Google through it.
-  {
-    binding: "OAUTH_RATELIMIT",
-    namespaceIds: { stable: "1002", nightly: "2002" },
-    limit: 12,
-    period: 60,
-  },
+  { binding: "OAUTH_RATELIMIT", namespaceId: "1002", limit: 12, period: 60 },
 ];
 
-interface WorkerConfig {
-  readonly name: string;
-  readonly domain: string;
+export const WORKER = {
+  name: "julian",
+  domain: `julian.${ZONE_NAME}`,
   /** Default APP_CHANNEL; each deploy overrides the APP_* vars. */
-  readonly channel: "dev" | "nightly";
-}
-
-export const WORKERS: Readonly<Record<Channel, WorkerConfig>> = {
-  stable: {
-    name: "julian",
-    domain: `julian.${ZONE_NAME}`,
-    channel: "dev",
-  },
-  nightly: {
-    name: "julian-nightly",
-    domain: `julian-nightly.${ZONE_NAME}`,
-    channel: "nightly",
-  },
-};
+  channel: "dev",
+} as const;
