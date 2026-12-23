@@ -1,4 +1,4 @@
-import { cellId, expect, test, yearGrid } from "./fixtures";
+import { YEAR, cellId, expect, test, yearGrid } from "./fixtures";
 
 test("arrow keys follow the rows: days sideways, months down", async ({ demo: page }) => {
   const grid = yearGrid(page);
@@ -65,6 +65,42 @@ test("Enter opens day details and Escape closes them", async ({ demo: page }) =>
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
   await expect(yearGrid(page)).toBeFocused();
+});
+
+test("modifiers change how far the arrows go", async ({ demo: page }) => {
+  const grid = yearGrid(page);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 17));
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(grid).not.toHaveAttribute("aria-activedescendant", cellId(2, 10));
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(grid).toHaveAttribute("aria-activedescendant", cellId(2, 10));
+  await page.keyboard.press("Shift+Alt+ArrowDown");
+  await expect(page).toHaveURL(new RegExp(`/demo/${YEAR + 1}\\?month=3&day=10`));
+});
+
+test("left and right turn to the day beside the open one", async ({ demo: page }) => {
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog", { name: "March 11 events" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("dialog", { name: "March 10 events" })).toBeVisible();
+});
+
+test("G goes to a date, and arrows choose a command", async ({ demo: page }) => {
+  await page.keyboard.press("k");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Go to date" });
+  await expect(dialog.getByLabel("Date", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("g");
+  await dialog.getByLabel("Date", { exact: true }).fill("2031-07-04");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/demo\/2031\?month=7&day=4/);
 });
 
 test("? opens the keyboard shortcuts dialog", async ({ demo: page }) => {

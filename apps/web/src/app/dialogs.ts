@@ -34,7 +34,7 @@ import {
   type Model,
 } from "./model";
 import { act, dateLabel, type Builder, type Content } from "./html";
-import { calendars } from "./sidebar-view";
+import { calendarsPanel } from "./calendars-panel";
 import { commandMatches } from "./command-palette";
 import { CommandSearch, ConfirmDelete, DialogClose, EventTitle, MoveDate } from "./refs";
 
@@ -156,6 +156,15 @@ export const placeDayPanel = (cell: Element, element: HTMLElement) =>
     element.style.setProperty("top", `${y}px`);
     element.style.setProperty("visibility", "visible");
   });
+
+// The highlighted command can sit below the fold of the list. Focus stays in the
+// search field, so the browser does not scroll to it by itself.
+const KeepInView = Mount.make("KeepInView", {}, (marker: HTMLElement) =>
+  Effect.sync(() => {
+    marker.parentElement?.scrollIntoView({ block: "nearest" });
+    return Component.noop;
+  }),
+);
 
 // Beside the selected day like the React app's panel: to its right, or its
 // left when the right has no room, sliding over the grid when neither fits.
@@ -427,6 +436,32 @@ const moveForm = (model: Model, h: Builder) => {
     );
 };
 
+const goToDateForm = (model: Model, h: Builder) =>
+  h.form
+    .on("submit", act("submit"))
+    .class("grid gap-4")
+    .children(
+      dialogHeader(h, "Go to date"),
+      h.input
+        .id("go-to-date")
+        .ref(MoveDate)
+        .attrs({ type: "date", required: "", min: "1970-01-01", max: "2100-12-31" })
+        .attr("aria-label", "Date")
+        .value(model.moveDate)
+        .class(inputClass())
+        .on("input", ({ value }) => Message.ChangedField({ field: "moveDate", value })),
+      errorLine(model, h),
+      dialogFooter(
+        h,
+        cancelButton(model, h),
+        h.button
+          .attr("type", "submit")
+          .disabled(!/^\d{4}-\d{2}-\d{2}$/.test(model.moveDate))
+          .class(buttonClass())
+          .children("Go"),
+      ),
+    );
+
 const deleteBody = (model: Model, h: Builder) => {
   const event = selectedEvent(model);
   return [
@@ -487,7 +522,10 @@ const commandsBody = (model: Model, h: Builder) => {
             .attr("aria-expanded", "true")
             .attr("aria-controls", "command-list")
             .attr("aria-autocomplete", "list")
-            .attr("aria-activedescendant", matches[0] ? "command-option-0" : undefined)
+            .attr(
+              "aria-activedescendant",
+              matches[model.commandIndex] ? `command-option-${model.commandIndex}` : undefined,
+            )
             .attr("placeholder", "Search commands…")
             .value(model.commandQuery)
             .class(
@@ -496,7 +534,12 @@ const commandsBody = (model: Model, h: Builder) => {
             .on("input", ({ value }) => Message.ChangedField({ field: "commandQuery", value }))
             .on(
               "keydown",
-              ({ key }) => (key === "Enter" ? Message.SubmittedCommand() : undefined),
+              ({ key }) =>
+                key === "Enter"
+                  ? Message.SubmittedCommand()
+                  : key === "ArrowDown" || key === "ArrowUp"
+                    ? Message.MovedCommand({ step: key === "ArrowDown" ? 1 : -1 })
+                    : undefined,
               { preventDefault: true },
             ),
         ),
@@ -518,16 +561,18 @@ const commandsBody = (model: Model, h: Builder) => {
                         .id(`command-option-${index}`)
                         .attr("role", "option")
                         .attr("tabindex", "-1")
-                        .attr("aria-selected", `${index === 0}`)
+                        .attr("aria-selected", `${index === model.commandIndex}`)
                         .on("click", act(choice.action))
                         .class(
                           cn(
                             "relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-3 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground",
-                            index === 0 && "bg-accent text-accent-foreground",
+                            index === model.commandIndex && "bg-accent text-accent-foreground",
                           ),
                         )
                         .children(
                           h.span(choice.name),
+                          index === model.commandIndex &&
+                            h.span.key(`active-${index}`).onMount(KeepInView()),
                           choice.hint &&
                             h.span
                               .class("ml-auto text-xs tracking-widest text-muted-foreground")
@@ -540,6 +585,20 @@ const commandsBody = (model: Model, h: Builder) => {
       ),
   ];
 };
+
+const googleAccount = (model: Model, h: Builder) =>
+  h.div.class("flex items-center justify-between gap-3 border-t border-border/60 pt-4").children(
+    h.p.class("text-sm font-medium").children("Google Calendar"),
+    h.button
+      .attr("type", "button")
+      .class(buttonClass("outline", "sm"))
+      .disabled(model.connecting)
+      .on("click", act(model.page === "calendar" ? "logout" : "connect"))
+      .children(
+        model.page === "calendar" ? "Disconnect" : model.connecting ? "Connecting…" : "Connect",
+        h.span.class("sr-only").children(" Google Calendar"),
+      ),
+  );
 
 const settingsSelect = (
   h: Builder,
@@ -576,6 +635,7 @@ const settingsBody = (model: Model, h: Builder) => [
         "fontSize",
       ),
       settingsSelect(h, "density", "Density", model.density, ["comfortable", "compact"], "density"),
+      googleAccount(model, h),
     ),
   dialogFooter(
     h,
@@ -607,12 +667,14 @@ const dialogLabel = (dialog: Model["dialog"]) =>
               ? "Commands"
               : dialog === "calendars"
                 ? "Calendars"
-                : "Settings";
+                : dialog === "go-to-date"
+                  ? "Go to date"
+                  : "Settings";
 
 const panelWidth = (dialog: Model["dialog"]) =>
   dialog === "help"
     ? "sm:max-w-3xl"
-    : dialog === "move"
+    : dialog === "move" || dialog === "go-to-date"
       ? "sm:max-w-sm"
       : dialog === "commands"
         ? "overflow-hidden p-0 sm:max-w-lg"
@@ -629,17 +691,19 @@ const dialogBody = (model: Model, h: Builder) =>
           ? helpBody(model, h)
           : model.dialog === "commands"
             ? commandsBody(model, h)
-            : settingsBody(model, h);
+            : model.dialog === "go-to-date"
+              ? goToDateForm(model, h)
+              : settingsBody(model, h);
 
 // One modal dialog shows every overlay. The Model opens and closes it; Escape
 // and other close requests arrive as `cancel`.
 export const dialogView = (model: Model, h: Builder) => {
-  const drawer = model.dialog === "calendars";
+  const panel = model.dialog === "calendars";
   return h.dialog
     .id("app-dialog")
     .attr("aria-label", dialogLabel(model.dialog))
     .attr("tabindex", "-1")
-    .attr("data-mobile-sidebar", drawer ? "" : undefined)
+    .attr("data-calendars-panel", panel ? "" : undefined)
     .modal(model.dialog !== "none")
     .on("cancel", act("close-dialog"))
     .class(
@@ -650,17 +714,22 @@ export const dialogView = (model: Model, h: Builder) => {
         h.button
           .attr("type", "button")
           .attr("tabindex", "-1")
-          .attr("aria-label", drawer ? "Close sidebar" : "Close dialog backdrop")
-          .class(cn("fixed inset-0 z-50 animate-in bg-black/50 fade-in-0", drawer && "bg-black/40"))
+          .attr("aria-label", panel ? "Close calendars" : "Close dialog backdrop")
+          .class(
+            cn(
+              "fixed inset-0 z-50 animate-in bg-black/50 fade-in-0",
+              panel && "bg-black/40 md:bg-transparent",
+            ),
+          )
           .on("click", act("close-dialog")),
-        drawer
+        panel
           ? h.section
               .attr("data-slot", "dialog-content")
               .onMount(KeepFocusInside())
               .class(
-                "fixed inset-y-0 left-0 z-50 h-full w-72 overflow-y-auto border-r border-border/60 bg-card px-4 py-4 shadow-xl scrollbar-minimal",
+                "fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto border-r border-border/60 bg-card p-3 shadow-xl scrollbar-minimal md:top-[calc(var(--titlebar-height)+3.75rem)] md:bottom-auto md:left-3 md:max-h-[calc(100dvh-5rem)] md:rounded-lg md:border xl:left-7",
               )
-              .children(calendars(model, h, true))
+              .children(calendarsPanel(model, h))
           : h.section
               .attr("data-slot", "dialog-content")
               .onMount(KeepFocusInside())

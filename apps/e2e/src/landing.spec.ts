@@ -6,17 +6,24 @@ test("the landing page runs the live demo with sample data", async ({ demo: page
   await expect(page.getByRole("button", { name: "Connect my Google Calendar" })).toBeEnabled();
   await expect(page.getByRole("spinbutton", { name: "Year" })).toHaveValue(String(YEAR));
 
-  const calendars = page.getByRole("complementary");
+  await page.getByRole("button", { name: "Open calendars" }).click();
+  const calendars = page.getByRole("dialog", { name: "Calendars" });
   for (const name of ["Personal", "Work", "Family", "Travel", "Birthdays"]) {
     await expect(calendars.getByRole("checkbox", { name })).toBeChecked();
   }
+  await page.keyboard.press("Escape");
   await expect(yearGrid(page).getByRole("button").first()).toBeVisible();
 });
 
 test("hiding a calendar removes its events from the grid", async ({ demo: page }) => {
   const grid = yearGrid(page);
   const before = await grid.getByRole("button").count();
-  await page.getByRole("complementary").getByRole("checkbox", { name: "Travel" }).click();
+  await page.keyboard.press("c");
+  const panel = page.getByRole("dialog", { name: "Calendars" });
+  await panel.getByRole("checkbox", { name: "Travel" }).click();
+  await page.keyboard.press("c");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Open calendars, 4 of 5 shown" })).toBeVisible();
   await expect(grid.getByRole("button")).not.toHaveCount(before);
 });
 

@@ -19,15 +19,11 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const DAY_COLUMNS = `repeat(${ROW_COLUMNS}, minmax(0, 1fr))`;
 // About how many days a title needs, so it reserves no more space than it uses.
 // Only an estimate: text that is wider still ends in an ellipsis.
-const SIDEBAR_WIDTH = 288;
 const ROW_CHROME_WIDTH = 100;
 const CHARACTER_WIDTH = 5.8;
 /** The estimated width of a day, which every row's title estimates share. */
-export const rowDayWidth = (model: Pick<Model, "width" | "sidebarCollapsed">) =>
-  Math.max(
-    26,
-    (model.width - ROW_CHROME_WIDTH - (model.sidebarCollapsed ? 0 : SIDEBAR_WIDTH)) / ROW_COLUMNS,
-  );
+export const rowDayWidth = (model: Pick<Model, "width">) =>
+  Math.max(26, (model.width - ROW_CHROME_WIDTH) / ROW_COLUMNS);
 
 export const weekdayHeader = (h: Builder) =>
   h.div

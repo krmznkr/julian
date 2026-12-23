@@ -74,10 +74,10 @@ test("keyboard month steps and Today keep the target month fully in view", async
   demo: page,
 }) => {
   const grid = yearGrid(page);
-  await grid.press("Alt+ArrowDown");
+  await grid.press("ArrowRight");
   await expectMonthInView(page, CURRENT_MONTH + 1);
   for (let month = CURRENT_MONTH + 1; month > 0; month -= 1) {
-    await grid.press("Alt+ArrowUp");
+    await grid.press("ArrowLeft");
   }
   await expectMonthInView(page, 0);
 

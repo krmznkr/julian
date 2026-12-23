@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { type KeyValueStore, keyValueStoreLayer } from "@julian/google/key-value-store";
 import { resolveSelectedCalendarIds, saveSelectedCalendarIds } from "@/lib/calendar-selection";
 import { nextThemeMode } from "@/lib/theme";
-import { readSidebarCollapsed, storeSidebarCollapsed } from "@/lib/year-view-preferences";
 
 const run = <A>(effect: Effect.Effect<A, never, KeyValueStore>) =>
   Effect.runSync(Effect.provide(effect, keyValueStoreLayer));
@@ -24,18 +23,6 @@ describe("calendar selection", () => {
   it.each(["not json", "{}", '["a", 3]'])("tolerates a corrupt stored value %j", (raw) => {
     localStorage.setItem("julian:hidden-calendar-ids", raw);
     expect(resolve(["a", "b"])).toEqual(raw === '["a", 3]' ? ["b"] : ["a", "b"]);
-  });
-});
-
-describe("sidebar preference", () => {
-  afterEach(() => localStorage.clear());
-
-  it("defaults to expanded and round-trips through storage", () => {
-    expect(run(readSidebarCollapsed)).toBe(false);
-    run(storeSidebarCollapsed(true));
-    expect(run(readSidebarCollapsed)).toBe(true);
-    run(storeSidebarCollapsed(false));
-    expect(run(readSidebarCollapsed)).toBe(false);
   });
 });
 

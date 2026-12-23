@@ -39,18 +39,26 @@ describe("view", () => {
     Effect.gen(function* () {
       (yield* scene({
         ...seed,
+        dialog: "calendars",
+        failures: [{ source: "Work", message: "Forbidden" }],
+      }))
+        .expectMount(KeepFocusInside())
+        .expect(text("Work: Forbidden"))
+        .toExist();
+      (yield* scene({
+        ...seed,
         failures: [{ source: "Work", message: "Forbidden" }],
         error: "Could not reach Google.",
       }))
-        .expect(role("button", { name: "Disconnect Google Calendar" }))
-        .toExist()
-        .expect(text("Work: Forbidden"))
-        .toExist()
         .expect(text("Could not load Work"))
         .toExist()
         .expect(role("alert"))
         .toHaveText(/Could not reach Google/)
         .expect(role("button", { name: "Dismiss" }))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "settings" }))
+        .expectMount(KeepFocusInside())
+        .expect(role("button", { name: "Disconnect Google Calendar" }))
         .toExist();
     }),
   );
@@ -59,12 +67,14 @@ describe("view", () => {
     Effect.gen(function* () {
       (yield* scene({
         ...seed,
+        dialog: "calendars",
         calendars: [],
         events: [],
         loadedYears: [],
         loadingYear: 2026,
         hydrated: false,
       }))
+        .expectMount(KeepFocusInside())
         .expect(text("Loading calendars..."))
         .toExist()
         .expect(text("Loading calendar..."))
@@ -72,12 +82,17 @@ describe("view", () => {
       (yield* scene({ ...seed, loadedYears: [], loadingYear: 2026 }))
         .expect(text("Loading events..."))
         .toExist();
-      (yield* scene({ ...seed, calendars: [], selectedCalendarIds: [], events: [] }))
-        .expect(text("Connect Google Calendar to see your calendars and events."))
+      (yield* scene({
+        ...seed,
+        dialog: "calendars",
+        calendars: [],
+        selectedCalendarIds: [],
+        events: [],
+      }))
+        .expectMount(KeepFocusInside())
+        .expect(text("No calendars to show. Reload, or reconnect Google Calendar in Settings."))
         .toExist();
       (yield* scene({ ...seed, query: "nothing matches this" }))
-        .expect(text("No events found"))
-        .toExist()
         .expect(text("0 matching events"))
         .toExist();
     }),
@@ -113,7 +128,21 @@ describe("view", () => {
         .toExist();
       (yield* scene({ ...seed, dialog: "calendars" }))
         .expectMount(KeepFocusInside())
-        .expect(attr("data-mobile-sidebar"))
+        .expect(attr("data-calendars-panel"))
+        .toExist()
+        .expect(role("checkbox", { name: "Travel" }))
+        .toExist();
+      (yield* scene({ ...seed, dialog: "go-to-date", moveDate: "2026-03-12" }))
+        .expectMount(KeepFocusInside())
+        .expect(role("button", { name: "Go" }))
+        .toBeDisabled(false);
+    }),
+  );
+
+  it.effect("the calendars button says when some are hidden", () =>
+    Effect.gen(function* () {
+      (yield* scene({ ...seed, selectedCalendarIds: seed.selectedCalendarIds.slice(1) }))
+        .expect(attr("aria-label", "Open calendars, 4 of 5 shown"))
         .toExist();
     }),
   );

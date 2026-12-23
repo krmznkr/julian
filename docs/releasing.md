@@ -54,8 +54,8 @@ Inputs are the env vars `APP_CHANNEL`, `APP_PR_NUMBER` and optionally
 `bun packages/release/src/cli.ts`.
 
 - **Web:** Vite `define` injects `__APP_VERSION__`, `__APP_CHANNEL__` and
-  `__APP_COMMIT__` (`apps/web/build-defines.ts`). The sidebar footer shows the
-  version; hover it for channel and commit.
+  `__APP_COMMIT__` (`apps/web/build-defines.ts`). The Settings dialog shows the
+  version and channel.
 - **Edge:** the Worker serves `GET /version.json`
   (`{ "version", "channel", "commit" }`, `no-store`) from the `APP_*` vars that
   each deploy sets with `wrangler --var`.

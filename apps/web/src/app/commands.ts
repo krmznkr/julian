@@ -179,18 +179,6 @@ export class Preference extends Command.Service<Preference>()("julian/Preference
 }
 
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
-export class SaveSidebar extends Command.Service<SaveSidebar>()("julian/SaveSidebar", {
-  args: { demo: Schema.Boolean, collapsed: Schema.Boolean },
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const ports = yield* CalendarPorts;
-      return ({ demo, collapsed }) => ports.sidebar(demo, collapsed);
-    }),
-  );
-}
-
-// oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class Auth extends Command.Service<Auth>()("julian/Auth", {
   args: { operation: Schema.Literals(["connect", "callback", "logout"]) },
   success: Message,
@@ -235,7 +223,6 @@ export const commandLayers = [
   MoveEvent.layer,
   PersistSelection.layer,
   Preference.layer,
-  SaveSidebar.layer,
   Auth.layer,
   OpenExternal.layer,
 ] as const;

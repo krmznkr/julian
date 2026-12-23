@@ -12,7 +12,6 @@ import {
   moveCellByMonths,
   resolveDayTypeaheadInput,
   resolveArrowMoveStep,
-  shouldHandleGridKeys,
   yearGridShortcuts,
 } from "@/year-view/year-grid-keyboard";
 
@@ -32,13 +31,13 @@ describe("year-grid keyboard helpers", () => {
   });
 
   it("resolves fast arrow steps", () => {
-    expect(resolveArrowMoveStep({ key: "ArrowDown", shiftKey: true, altKey: false })).toEqual({
+    expect(resolveArrowMoveStep({ key: "ArrowDown", shiftKey: true })).toEqual({
       verticalDays: 7,
       horizontalMonths: 0,
     });
-    expect(resolveArrowMoveStep({ key: "ArrowDown", altKey: true, shiftKey: false })).toEqual({
+    expect(resolveArrowMoveStep({ key: "ArrowRight", shiftKey: true })).toEqual({
       verticalDays: 0,
-      horizontalMonths: 1,
+      horizontalMonths: 3,
     });
     expect(
       applyArrowMoveStep({ month: 0, day: 10 }, { verticalDays: 7, horizontalMonths: 0 }, 2026),
@@ -109,31 +108,6 @@ describe("year-grid keyboard helpers", () => {
       commitDay: 1,
       pendingDay: null,
     });
-  });
-});
-
-describe("shouldHandleGridKeys", () => {
-  it("allows grid keys from the top bar but not from the sidebar", () => {
-    const topBar = document.createElement("header");
-    const sidebar = document.createElement("aside");
-    sidebar.setAttribute("data-sidebar-root", "");
-    const dialog = document.createElement("div");
-    dialog.setAttribute("data-slot", "dialog-content");
-
-    expect(shouldHandleGridKeys(topBar, false)).toBe(true);
-    expect(shouldHandleGridKeys(sidebar, false)).toBe(false);
-    expect(shouldHandleGridKeys(dialog, false)).toBe(false);
-    expect(shouldHandleGridKeys(sidebar, true)).toBe(true);
-  });
-
-  it("keeps every key inside the narrow-screen drawer, even with day details open", () => {
-    const drawer = document.createElement("aside");
-    drawer.setAttribute("data-mobile-sidebar", "");
-    const checkbox = document.createElement("button");
-    drawer.append(checkbox);
-
-    expect(shouldHandleGridKeys(drawer, false)).toBe(false);
-    expect(shouldHandleGridKeys(checkbox, true)).toBe(false);
   });
 });
 

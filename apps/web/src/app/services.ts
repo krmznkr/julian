@@ -14,7 +14,6 @@ import { makeGoogleDataSource, makeGoogleEventApi } from "@/year-view/google-por
 import type { YearViewDataSource, YearViewEventApi } from "@/year-view/year-view-ports";
 import { appLayer, type AppServices } from "@/lib/effect/runtime";
 import { clearSessionHint, hasStoredGoogleSession, markSessionHint } from "@/lib/session";
-import { readSidebarCollapsed, storeSidebarCollapsed } from "@/lib/year-view-preferences";
 import type { Model } from "./model";
 import { appHref } from "./routing";
 
@@ -26,10 +25,10 @@ export class CalendarFailure extends Schema.TaggedError<
   message: Schema.String,
 }) {}
 
-type BootInfo = Pick<
-  Model,
-  "today" | "width" | "theme" | "sidebarCollapsed" | "fontSize" | "density" | "platform"
-> & { readonly connected: boolean; readonly href: string };
+type BootInfo = Pick<Model, "today" | "width" | "theme" | "fontSize" | "density" | "platform"> & {
+  readonly connected: boolean;
+  readonly href: string;
+};
 export type PortsShape = {
   readonly boot: Effect.Effect<BootInfo>;
   readonly source: (demo: boolean) => YearViewDataSource;
@@ -44,7 +43,6 @@ export type PortsShape = {
   /** Leaves the app for `href` with a full page load. */
   readonly load: (href: string) => Effect.Effect<void>;
   readonly preference: (key: string, value: string) => Effect.Effect<void>;
-  readonly sidebar: (demo: boolean, collapsed: boolean) => Effect.Effect<void>;
 };
 // oxlint-disable-next-line functional/no-classes -- Effect service keys require a class.
 export class CalendarPorts extends Context.Service<CalendarPorts, PortsShape>()(
@@ -169,8 +167,7 @@ export const browserPortsLayer = Layer.effect(
     const googleSource = makeGoogleDataSource(provideApp);
     const googleApi = makeGoogleEventApi(provideApp);
     return CalendarPorts.of({
-      boot: Effect.gen(function* () {
-        const sidebarCollapsed = yield* provideApp(readSidebarCollapsed);
+      boot: Effect.sync(() => {
         const theme = safeRead("theme", "system");
         return {
           href: currentHref(),
@@ -178,7 +175,6 @@ export const browserPortsLayer = Layer.effect(
           connected: hasStoredGoogleSession(),
           width: window.innerWidth,
           theme: theme === "light" || theme === "dark" ? theme : "system",
-          sidebarCollapsed,
           fontSize: safeRead("julian.settings.fontSize", "medium"),
           density: safeRead("julian.settings.density", "comfortable"),
           platform: navigator.platform,
@@ -213,8 +209,6 @@ export const browserPortsLayer = Layer.effect(
           return currentHref();
         }),
       load: (href) => Effect.sync(() => location.assign(href)),
-      sidebar: (demo, collapsed) =>
-        demo ? Effect.void : provideApp(storeSidebarCollapsed(collapsed)),
       preference: (key, value) =>
         Effect.sync(() => {
           try {

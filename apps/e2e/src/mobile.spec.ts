@@ -31,7 +31,7 @@ test("the calendars drawer opens on demand and stays out of the tab order", asyn
   // The backdrop's centre sits under the drawer, so tap its exposed right edge.
   const viewport = page.viewportSize();
   await page
-    .getByRole("button", { name: "Close sidebar" })
+    .getByRole("button", { name: "Close calendars" })
     .tap({ position: { x: (viewport?.width ?? 400) - 20, y: 200 } });
   await expect(drawer).toBeHidden();
 });

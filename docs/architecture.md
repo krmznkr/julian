@@ -185,7 +185,9 @@ Timed events that run midnight to midnight read "All day" (`coversWholeDays` in
 `packages/domain`).
 
 The top bar shows sync state only when a calendar fails to load. Theme, text
-size, density and the shortcut list are in the Settings dialog.
+size, density, the Google connection, the version and the shortcut list are in the
+Settings dialog. The Calendars button (or `C`) opens the panel that shows and hides
+calendars, lists load failures and offers Retry. It reads "4/5" when some are hidden.
 
 Printing renders every month (virtualization stands down between
 `beforeprint` and `afterprint`) and a print stylesheet shrinks the columns and
@@ -247,8 +249,11 @@ list of events, so a write applies wherever the visitor has scrolled since.
 ### Keyboard, dialogs and display
 
 The year grid remains a focusable application with an active-descendant date.
+Arrows move the active day, and modifiers change how far: Shift by a week or three
+months, Alt with up and down to the previous or next event (`stepEvent` in
+`app/app.ts`), Shift+Alt by a year. Commands use the first letter of their name.
 Keyboard navigation, typeahead, search and commands dispatch Messages. Text inputs retain their own keys, chords with Ctrl, Command or Alt stay with the browser (`isBrowserShortcut` in `app/subscriptions.ts` lists the exceptions), and checkbox controls keep global
-shortcuts available. The modal calendars drawer is the same `<dialog>`, shown
+shortcuts available. The modal calendars panel is the same `<dialog>`, shown
 with Effect UI's `.modal(...)`, which traps focus and isolates the page; a
 Focus Command restores focus when it closes. Day details
 suspend while a modal is open and retain their selection when they resume.
@@ -315,7 +320,6 @@ into a Message or the Model's URL field.
 | `google:pkce_verifier`             | PKCE verifier             | Removed after successful callback                 |
 | `google:oauth_state`               | Anti-forgery state        | Removed when callback is handled                  |
 | calendar-selection key             | Hidden calendar IDs       | Persistent UI preference                          |
-| `julian.yearView.sidebarCollapsed` | Sidebar state             | Persistent UI preference                          |
 | theme preference                   | Theme selection           | Managed by the theme provider                     |
 
 No event title, description, or calendar contents are deliberately persisted by

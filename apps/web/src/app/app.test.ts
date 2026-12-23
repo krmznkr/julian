@@ -65,7 +65,6 @@ const bootInfo = {
   connected: false,
   width: 1200,
   theme: "system" as const,
-  sidebarCollapsed: false,
   fontSize: "medium",
   density: "comfortable",
   platform: "Linux",
@@ -342,7 +341,8 @@ describe("keyboard and dialog behavior", () => {
     ["ArrowUp", {}, "2026-02-10"],
     ["ArrowRight", { shift: true }, "2026-03-17"],
     ["ArrowUp", { shift: true }, "2025-12-10"],
-    ["ArrowDown", { alt: true }, "2026-04-10"],
+    ["ArrowDown", { shift: true, alt: true }, "2027-03-10"],
+    ["ArrowUp", { shift: true, alt: true }, "2025-03-10"],
     ["PageDown", { shift: true }, "2027-03-10"],
     ["PageUp", { shift: true }, "2025-03-10"],
   ] as const)("moves with %s %o where months are rows", (value, modifiers, date) =>
@@ -376,7 +376,7 @@ describe("keyboard and dialog behavior", () => {
       lastMonth: columnOf(2026, 4),
     });
     expect(names(narrow)).toEqual(["RevealDate"]);
-    expect(names(update(seed, Message.ChangedViewport({ width: 1300 })))).toEqual([]);
+    expect(update(seed, Message.ChangedViewport({ width: 1300 })).commands).toBeUndefined();
     expect(names(update(seed, Message.ChangedPrint({ printing: true })))).toBeUndefined();
     expect(
       names(update({ ...seed, printing: true }, Message.ChangedPrint({ printing: false }))),
@@ -436,12 +436,111 @@ describe("keyboard and dialog behavior", () => {
     expect(key(action(seed, "help").model, "k").model.dialog).toBe("help");
     expect(key({ ...seed, query: "trip" }, "Escape", { area: "search" }).model.query).toBe("");
   });
-  it("releases the modal drawer before focusing search or Commands", () => {
-    const drawer = action({ ...seed, width: 390 }, "calendars").model;
-    expect(drawer.dialog).toBe("calendars");
-    expect(key(drawer, "/").model.dialog).toBe("none");
-    expect(key(drawer, "k").model.dialog).toBe("commands");
-    expect(update(drawer, Message.ChangedViewport({ width: 1000 })).model.dialog).toBe("none");
+  it("releases the calendars panel before focusing search or Commands", () => {
+    const panel = key(seed, "c").model;
+    expect(panel.dialog).toBe("calendars");
+    expect(key(panel, "/").model.dialog).toBe("none");
+    expect(key(panel, "k").model.dialog).toBe("commands");
+    expect(key(panel, "c").model.dialog).toBe("none");
+    expect(update(panel, Message.ChangedViewport({ width: 390 })).model.dialog).toBe("calendars");
+  });
+  it("toggles calendars by number in the calendars panel", () => {
+    const panel = key(seed, "c").model;
+    const first = seed.calendars[0]!.id;
+    const hidden = key(panel, "1", { code: "Digit1", area: "panel" }).model;
+    expect(hidden.selectedCalendarIds).not.toContain(first);
+    expect(hidden).toMatchObject({ dialog: "calendars", date: seed.date });
+    expect(key(hidden, "1", { code: "Digit1", area: "panel" }).model.selectedCalendarIds).toContain(
+      first,
+    );
+    expect(key(panel, "9", { code: "Digit9", area: "panel" }).model).toEqual(panel);
+  });
+  it("goes to a typed date and rejects one outside the calendar", () => {
+    const open = key({ ...seed, details: true }, "g").model;
+    expect(open).toMatchObject({ dialog: "go-to-date", moveDate: "2026-03-10" });
+    const typed = (value: string) =>
+      action(update(open, Message.ChangedField({ field: "moveDate", value })).model, "submit");
+    expect(typed("2031-07-04").model).toMatchObject({
+      dialog: "none",
+      date: "2031-07-04",
+      year: 2031,
+      details: false,
+    });
+    expect(typed("1931-07-04").model).toMatchObject({ dialog: "go-to-date", date: "2026-03-10" });
+    expect(typed("1931-07-04").model.dialogError).toContain("1970");
+  });
+  it("moves through commands with the arrows and runs the highlighted one", () => {
+    const open = key(seed, "k").model;
+    const move = (model: Model, step: number) =>
+      update(model, Message.MovedCommand({ step })).model;
+    expect(move(open, 1).commandIndex).toBe(1);
+    expect(move(move(open, -1), 1).commandIndex).toBe(0);
+    expect(update(move(open, 1), Message.SubmittedCommand()).model.dialog).toBe("go-to-date");
+    const search = (model: Model, value: string) =>
+      update(model, Message.ChangedField({ field: "commandQuery", value })).model;
+    expect(search(move(open, 3), "set").commandIndex).toBe(0);
+    const none = search(open, "zzz");
+    expect(move(none, 1)).toBe(none);
+  });
+
+  const template = seed.events.find((event) => event.allDay)!;
+  const allDay = (id: string, start: string, end: string) => ({ ...template, id, start, end });
+  const long = allDay("long", "2026-03-09", "2026-03-12");
+  const first = allDay("a-first", "2026-03-20", "2026-03-21");
+  const second = allDay("b-second", "2026-03-20", "2026-03-21");
+  const later = allDay("later", "2027-02-01", "2027-02-02");
+  const sparse: Model = { ...seed, events: [later, second, long, first] };
+  const next = (model: Model) => key(model, "ArrowDown", { alt: true }).model;
+  const previous = (model: Model) => key(model, "ArrowUp", { alt: true }).model;
+  it("jumps between days with events, across years, while details are closed", () => {
+    const march = next(sparse);
+    expect(march).toMatchObject({ date: "2026-03-20", details: false });
+    expect(next(march).date).toBe("2027-02-01");
+    expect(previous(march).date).toBe("2026-03-09");
+    expect(next(next(march))).toMatchObject({
+      date: "2027-02-01",
+      status: "No later event loaded.",
+    });
+  });
+  it("steps through one event at a time while details are open", () => {
+    const open = key(sparse, "Enter").model;
+    expect(open.selectedKey).toBe(eventKey(long));
+    const one = next(open);
+    expect(one).toMatchObject({
+      date: "2026-03-20",
+      details: true,
+      selectedKey: eventKey(first),
+    });
+    const two = next(one);
+    expect(two).toMatchObject({ date: "2026-03-20", selectedKey: eventKey(second) });
+    expect(previous(two).selectedKey).toBe(eventKey(first));
+    expect(previous(one)).toMatchObject({ date: "2026-03-09", selectedKey: eventKey(long) });
+  });
+  it("does not skip over a year that has yet to load", () => {
+    const far = { ...sparse, date: "2026-12-01", loadedYears: [2026] };
+    expect(next(far)).toMatchObject({ date: "2026-12-01", status: "No later event loaded." });
+  });
+  it("turns to the day beside the open one with left and right", () => {
+    const open = key(seed, "Enter").model;
+    expect(key(open, "ArrowRight").model).toMatchObject({ date: "2026-03-11", details: true });
+    expect(key(open, "ArrowLeft").model).toMatchObject({ date: "2026-03-09", details: true });
+    expect(key(open, "ArrowDown").model.date).toBe("2026-03-10");
+    expect(key(open, "ArrowDown").model.selectedKey).not.toBe(open.selectedKey);
+  });
+  it("opens the first match from the active day on with Enter in search", () => {
+    const enter = (model: Model) => key(model, "Enter", { area: "search" }).model;
+    const titled = {
+      ...sparse,
+      events: sparse.events.map((event) => ({ ...event, title: `Trip ${event.id}` })),
+    };
+    expect(enter({ ...titled, query: "trip" })).toMatchObject({
+      date: "2026-03-20",
+      details: true,
+      selectedKey: eventKey(first),
+    });
+    expect(enter({ ...titled, query: "trip long" }).date).toBe("2026-03-09");
+    expect(enter({ ...titled, query: "nothing" }).date).toBe("2026-03-10");
+    expect(enter(titled).details).toBe(false);
   });
   it("opens editing only for writable events", () => {
     const readonly = seed.events.find((event) => event.calendarId === "demo-birthdays")!;

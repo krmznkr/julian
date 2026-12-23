@@ -25,8 +25,9 @@ The signed-in calendar and demo share one Model, update function and view.
   month with weekends lined up. Phones and print show one column per month.
 - **Endless scrolling:** scroll back or on through the years, from 1970 to 2100;
   events load as you go, and the year buttons jump from wherever you are
-- **Keyboard first:** arrows, Home/End, type a day or month number, `/` to
-  search, `K` for commands, `?` for every shortcut. Browser shortcuts such as
+- **Keyboard first:** arrows move by day and month, Shift+arrows by a week or
+  three months, Alt+↑/↓ to the next event; type a day or month number, `/` to
+  search, `C` for calendars, `K` for commands, `?` for every shortcut. Browser shortcuts such as
   Ctrl+R and Alt+← keep working.
 - **Edit in place:** create, rename, delete, and drag an event to another day,
   with an optimistic update that rolls back if Google rejects it.

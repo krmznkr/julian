@@ -31,7 +31,6 @@ const boot = {
   connected: true,
   width: 1000,
   theme: "light" as const,
-  sidebarCollapsed: false,
   fontSize: "medium",
   density: "comfortable",
   platform: "Linux",
@@ -62,7 +61,6 @@ const ports: PortsShape = {
   navigate: (href) => Effect.succeed(href),
   load: () => Effect.void,
   preference: () => Effect.void,
-  sidebar: () => Effect.void,
   resetDemo: Effect.void,
 };
 const commands = (shape: PortsShape) =>

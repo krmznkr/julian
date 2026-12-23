@@ -19,30 +19,13 @@ export function cellDomId(year: number, month: number, day: number) {
   return `year-grid-cell-${year}-${month}-${day}`;
 }
 
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  return Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-}
-
 export function isActivationKey(event: Pick<KeyboardEvent, "key" | "code">) {
   return event.key === "Enter" || event.key === " " || event.code === "Space";
 }
 
-/** A control in the top bar or banner, outside both the grid and the sidebar. */
+/** A control in the top bar or banner, outside the grid. */
 export function isAppChromeTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && target.closest("[data-app-chrome]") !== null;
-}
-
-export function shouldHandleGridKeys(target: EventTarget | null, dayPanelOpen: boolean) {
-  if (isTypingTarget(target)) return false;
-  // The narrow-screen drawer is a modal: the grid behind it stays still.
-  if (target instanceof HTMLElement && target.closest("[data-mobile-sidebar]")) return false;
-  if (dayPanelOpen) return true;
-  if (!(target instanceof HTMLElement)) return true;
-  if (target.closest("[data-sidebar-root]")) return false;
-  if (target.closest("[data-slot='dialog-content']")) return false;
-  return true;
 }
 
 export function moveCellByMonths(cell: KeyboardCell, delta: number, year: number): KeyboardCell {
@@ -67,24 +50,20 @@ const ACROSS: Readonly<Record<string, string>> = {
 
 /**
  * The arrow a key means when months are rows: days run sideways and months run
- * down, so the two axes swap. Alt steps by month in both layouts.
+ * down, so the two axes swap.
  */
-export function arrowForLayout(key: string, alt: boolean, rows: boolean) {
-  return rows && !alt ? (ACROSS[key] ?? key) : key;
+export function arrowForLayout(key: string, rows: boolean) {
+  return rows ? (ACROSS[key] ?? key) : key;
 }
 
 export function resolveArrowMoveStep(
-  event: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey">,
+  event: Pick<KeyboardEvent, "key" | "shiftKey">,
 ): ArrowMoveStep | null {
   const isVertical = event.key === "ArrowUp" || event.key === "ArrowDown";
   const isHorizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
   if (!isVertical && !isHorizontal) return null;
 
   const direction = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
-
-  if (event.altKey && isVertical) {
-    return { verticalDays: 0, horizontalMonths: direction };
-  }
 
   if (event.shiftKey && isVertical) {
     return { verticalDays: direction * 7, horizontalMonths: 0 };
@@ -201,20 +180,23 @@ function isMacPlatform(platform: string) {
  */
 export function yearGridShortcuts(platform: string, rows = false) {
   const mac = isMacPlatform(platform);
+  const alt = mac ? "Option" : "Alt";
   return [
-    { keys: "↑ ↓ ← →", action: "Move active day (or event when day details are open)" },
+    { keys: "↑ ↓ ← →", action: "Move by day and month" },
     { keys: rows ? "Shift ← →" : "Shift ↑ ↓", action: "Move one week" },
     { keys: rows ? "Shift ↑ ↓" : "Shift ← →", action: "Move three months" },
-    { keys: "Alt ↑ ↓", action: "Move one month" },
-    { keys: "Shift PgUp / PgDn", action: "Move one year" },
-    { keys: "Enter", action: "Open day details, or open selected event when details are open" },
-    { keys: "Space", action: "Toggle day details" },
-    { keys: "[  ]", action: "Previous / next event (alternative)" },
+    { keys: `${alt} ↑ ↓`, action: "Previous / next event" },
+    { keys: `Shift ${alt} ↑ ↓`, action: "Move one year" },
     { keys: "Home / End", action: "First / last day of month" },
-    { keys: "PgUp / PgDn", action: "Move one week" },
     { keys: "1-31", action: "Jump to day in active month" },
     { keys: "Shift 1-12", action: "Jump to month (keeps the active day)" },
-    { keys: "Shift Enter", action: "Open day in Google Calendar" },
+    { keys: "T", action: "Jump to today" },
+    { keys: "G", action: "Go to a date" },
+    { keys: "Enter", action: "Open day details, or open selected event when details are open" },
+    { keys: "Space", action: "Toggle day details" },
+    { keys: "↑ ↓", action: "Choose an event (in day details)" },
+    { keys: "← →", action: "Previous / next day (in day details)" },
+    { keys: "Escape", action: "Close day details" },
     { keys: "N", action: "Create an event on the active day" },
     { keys: "E", action: "Edit the selected event (in day details)" },
     { keys: "M", action: "Move the selected all-day event to another day (in day details)" },
@@ -222,13 +204,13 @@ export function yearGridShortcuts(platform: string, rows = false) {
       keys: mac ? "⌘⌫" : "Ctrl Backspace",
       action: "Delete the selected event (in day details)",
     },
-    { keys: "Escape", action: "Close day details" },
-    { keys: "T", action: "Jump to today" },
+    { keys: "Shift Enter", action: "Open day in Google Calendar" },
+    { keys: "/", action: "Search events (Enter opens a match, Escape clears)" },
+    { keys: "C", action: "Show or hide calendars (then 1-9)" },
     { keys: "R", action: "Refresh events" },
+    { keys: "S", action: "Settings" },
     { keys: "Shift T", action: "Toggle theme" },
-    { keys: "S", action: "Toggle sidebar" },
-    { keys: "/", action: "Search events (Escape clears)" },
-    { keys: "?", action: "Show keyboard shortcuts dialog" },
     { keys: "K", action: "Open command palette" },
+    { keys: "?", action: "Show keyboard shortcuts dialog" },
   ];
 }

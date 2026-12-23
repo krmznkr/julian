@@ -106,7 +106,7 @@ describe("the mounted application", () => {
     expect(chip("Dentist check-up")).toBeUndefined();
   });
 
-  it("filters, searches, navigates and releases the mobile drawer", async () => {
+  it("filters, searches, navigates and releases the calendars panel", async () => {
     await click('[aria-label="Open calendars"]');
     const checks = document.querySelectorAll<HTMLInputElement>(
       '#app-dialog input[type="checkbox"]',
@@ -133,11 +133,12 @@ describe("the mounted application", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
     window.dispatchEvent(new Event("resize"));
     await frames();
-    await click('[aria-label="Collapse sidebar"]');
-    expect(
-      document.querySelector('aside[aria-label="Calendars"]')?.getAttribute("aria-hidden"),
-    ).toBe("true");
-    await click('[aria-label="Expand sidebar"]');
+    await click('[aria-label="Open calendars, 4 of 5 shown"]');
+    expect(document.activeElement?.id).toBe("dialog-close");
+    await press("4", { code: "Digit4" });
+    expect(document.querySelector('[aria-label="Open calendars"]')).not.toBeNull();
+    await press("c");
+    expect(document.querySelector("#app-dialog")?.hasAttribute("open")).toBe(false);
     await click('[aria-label="Next year"]');
     expect((document.querySelector('[aria-label="Year"]') as HTMLInputElement).value).toBe("2027");
     await input('[aria-label="Year"]', "2026");
@@ -159,6 +160,8 @@ describe("the mounted application", () => {
     );
     await click("#dialog-close");
     await press("k");
+    await press("ArrowDown");
+    expect(document.querySelector("#command-option-1")?.getAttribute("aria-selected")).toBe("true");
     await input("#command-search", "Settings");
     await press("Enter");
     const font = document.querySelector<HTMLSelectElement>("#font-size")!;
