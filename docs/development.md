@@ -103,11 +103,11 @@ bun run test:lighthouse
   (override with `E2E_PORT`) and
   covers the marketing pages (including footer links with at least 44×44 CSS pixel touch targets
   in both themes from 320px to 1440px, and the privacy page's permission URLs wrapping only at a
-  slash, from a 320px phone to a 1440px desktop), the link-preview tags and share image, the URL scheme, the demo, grid keyboard navigation,
+  slash, from a 320px phone to a 1440px desktop), the link-preview tags and share image, the URL scheme, the demo, grid keyboard navigation (and leaving the browser's own shortcuts alone),
   search, moving events by drag and keyboard, the one-page print, creating/renaming/deleting an
   event, the theme toggle in Settings, shortcut-help labels for Linux, Windows and macOS (Ctrl or ⌘),
   day-number contrast in both themes, a Pixel 7 viewport with touch input, the
-  narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, Ctrl/⌘K, resizing),
+  narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, `K`, resizing),
   the month rows on wide screens (twelve months on one screen, weekends lined up, the switch to columns),
   the current month opening fully in view on phones, the demo banner and tour row staying compact on
   phones (month headers within the top 200px on a Pixel 7, nothing clipped at 320px), and a late-month today staying fully in view

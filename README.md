@@ -25,7 +25,8 @@ The signed-in calendar and demo share one Model, update function and view.
   dates. Wide screens show one row per month with weekends lined up. Phones
   and print show one column per month.
 - **Keyboard first:** arrows, Home/End, type a day or month number, `/` to
-  search, `?` for every shortcut.
+  search, `K` for commands, `?` for every shortcut. Browser shortcuts such as
+  Ctrl+R and Alt+← keep working.
 - **Edit in place:** create, rename, delete, and drag an event to another day,
   with an optimistic update that rolls back if Google rejects it.
 - **Readable URLs:** `/2026`, `/2026/03`, and a shareable `/demo/2026`.

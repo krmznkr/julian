@@ -8,7 +8,6 @@ import {
   Settings2,
   X,
 } from "lucide";
-import { modKeyLabel } from "@/year-view/year-grid-keyboard";
 import { cn } from "@/lib/utils";
 import { Message, visibleYearEventCount, type Model } from "./model";
 import { act, monthName, type Builder, type Content } from "./html";
@@ -200,14 +199,15 @@ const search = (model: Model, h: Builder) => {
         .attr("type", "button")
         .attr("aria-haspopup", "dialog")
         .attr("aria-expanded", `${model.dialog === "commands"}`)
-        .attr("title", `Commands (${modKeyLabel(model.platform)}K)`)
+        .attr("aria-keyshortcuts", "K")
+        .attr("title", "Commands (K)")
         .on("click", act("commands"))
         .class(
           "hidden h-6 shrink-0 items-center rounded-md px-1.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:inline-flex",
         )
         .children(
           h.span.class("sr-only").children("Commands"),
-          h.kbd.class("font-mono").children(`${modKeyLabel(model.platform)}K`),
+          h.kbd.class("font-mono").children("K"),
         ),
       h.span
         .attr("aria-live", "polite")

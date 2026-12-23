@@ -73,7 +73,7 @@ for (const width of [320, 412, 767]) {
         await expect(opener(page)).toBeFocused();
       });
 
-      test("/ and Ctrl/Meta+K close the drawer before moving focus", async ({ demo: page }) => {
+      test("/ and K close the drawer before moving focus", async ({ demo: page }) => {
         await openWithKeyboard(page);
         await drawer(page).getByRole("checkbox", { name: "Travel" }).focus();
         await page.keyboard.press("/");
@@ -81,25 +81,22 @@ for (const width of [320, 412, 767]) {
         await expect(search(page)).toBeFocused();
         await page.keyboard.type("lisbon");
         await expect(search(page)).toHaveValue("lisbon");
-        await page.keyboard.type("/");
-        await page.keyboard.press("Control+k");
+        await page.keyboard.type("/k");
         await expect(search(page)).toBeFocused();
-        await expect(search(page)).toHaveValue("lisbon/");
+        await expect(search(page)).toHaveValue("lisbon/k");
         await expect(page.getByRole("dialog", { name: "Commands" })).toBeHidden();
 
-        for (const chord of ["Control+k", "Meta+k"]) {
-          await openWithKeyboard(page);
-          await drawer(page).getByRole("checkbox", { name: "Travel" }).focus();
-          await page.keyboard.press(chord);
-          await expect(drawer(page)).toBeHidden();
-          const commands = page.getByRole("dialog", { name: "Commands" });
-          await expect(commands.getByRole("combobox")).toBeFocused();
-          await page.keyboard.type("today");
-          await expect(commands.getByRole("combobox")).toHaveValue("today");
-          await page.keyboard.press("Escape");
-          await expect(commands).toBeHidden();
-          await expect(yearGrid(page)).toBeFocused();
-        }
+        await openWithKeyboard(page);
+        await drawer(page).getByRole("checkbox", { name: "Travel" }).focus();
+        await page.keyboard.press("k");
+        await expect(drawer(page)).toBeHidden();
+        const commands = page.getByRole("dialog", { name: "Commands" });
+        await expect(commands.getByRole("combobox")).toBeFocused();
+        await page.keyboard.type("today");
+        await expect(commands.getByRole("combobox")).toHaveValue("today");
+        await page.keyboard.press("Escape");
+        await expect(commands).toBeHidden();
+        await expect(yearGrid(page)).toBeFocused();
       });
 
       test("suspends existing day details through pointer, Tab and Escape, retaining selection", async ({
@@ -149,7 +146,7 @@ for (const width of [320, 412, 767]) {
 
       test("a command can hand focus to another portaled dialog", async ({ demo: page }) => {
         await openWithKeyboard(page);
-        await page.keyboard.press("Control+k");
+        await page.keyboard.press("k");
         const commands = page.getByRole("dialog", { name: "Commands" });
         const input = commands.getByRole("combobox");
         await expect(input).toBeFocused();
@@ -205,7 +202,7 @@ test.describe("desktop", () => {
     demo: page,
   }) => {
     await yearGrid(page).focus();
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press("k");
     await expect(
       page.getByRole("dialog", { name: "Commands" }).getByRole("combobox"),
     ).toBeFocused();
