@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Queue, Ref, Schema, Stream } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Queue, Ref, Schema, Stream } from "effect";
 import { GoogleAuth } from "@julian/google/google-auth";
 import { Navigation } from "@julian/google/navigation";
 import {
@@ -12,17 +12,17 @@ import {
 import { buildDemoYear } from "@/demo/demo-data";
 import { makeGoogleDataSource, makeGoogleEventApi } from "@/year-view/google-ports";
 import type { YearViewDataSource, YearViewEventApi } from "@/year-view/year-view-ports";
-import { provideApp } from "@/lib/effect/runtime";
+import { appLayer, type AppServices } from "@/lib/effect/runtime";
 import { clearSessionHint, hasStoredGoogleSession, markSessionHint } from "@/lib/session";
-import {
-  getStoredSidebarCollapsedPreference,
-  storeSidebarCollapsedPreference,
-} from "@/lib/year-view-preferences";
+import { readSidebarCollapsed, storeSidebarCollapsed } from "@/lib/year-view-preferences";
 import type { Model } from "./model";
 import { appHref } from "./routing";
 
 // oxlint-disable-next-line functional/no-classes -- Effect tagged errors require a class.
-export class CalendarFailure extends Schema.TaggedError<CalendarFailure>()("CalendarFailure", {
+export class CalendarFailure extends Schema.TaggedError<
+  CalendarFailure,
+  { readonly brand: unique symbol }
+>()("CalendarFailure", {
   message: Schema.String,
 }) {}
 
@@ -64,108 +64,102 @@ const safeRead = (key: string, fallback: string) => {
 export const browserPortsLayer = Layer.effect(
   CalendarPorts,
   Effect.gen(function* () {
-    const today = yield* Effect.sync(() => new Date());
+    const services = yield* Effect.context<AppServices>();
+    const provideApp = <A, E>(effect: Effect.Effect<A, E, AppServices>): Effect.Effect<A, E> =>
+      Effect.provideContext(effect, services);
+    const today = yield* DateTime.nowAsDate;
     const store = yield* Ref.make<Readonly<Record<number, readonly CalendarEvent[]>>>({});
     const hidden = yield* Ref.make<readonly string[]>([]);
     const nextId = yield* Ref.make(0);
-    const storedYear = (year: number) =>
-      Effect.gen(function* () {
-        const all = yield* Ref.get(store);
-        const events = all[year] ?? buildDemoYear(year, today).events;
-        if (!all[year]) yield* Ref.update(store, (current) => ({ ...current, [year]: events }));
-        return events;
-      });
+    const storedYear = Effect.fnUntraced(function* (year: number) {
+      const all = yield* Ref.get(store);
+      const events = all[year] ?? buildDemoYear(year, today).events;
+      if (!all[year]) yield* Ref.update(store, (current) => ({ ...current, [year]: events }));
+      return events;
+    });
     const source: YearViewDataSource = {
-      load: (year) =>
-        Effect.gen(function* () {
-          yield* storedYear(year);
-          const seed = buildDemoYear(year, today);
-          const excluded = yield* Ref.get(hidden);
-          // Each demo year holds the events it was seeded with. One that moved, or
-          // runs over New Year, belongs to every year it touches.
-          const events = Object.values(yield* Ref.get(store))
-            .flat()
-            .filter((event) => {
-              const years = eventYears(event);
-              return years !== null && years.first <= year && years.last >= year;
-            });
-          return {
-            calendars: seed.calendars,
-            events,
-            failures: [],
-            selectedCalendarIds: seed.calendars
-              .map((calendar) => calendar.id)
-              .filter((id) => !excluded.includes(id)),
-          };
-        }),
+      load: Effect.fnUntraced(function* (year: number) {
+        yield* storedYear(year);
+        const seed = buildDemoYear(year, today);
+        const excluded = yield* Ref.get(hidden);
+        // Each demo year holds the events it was seeded with. One that moved, or
+        // runs over New Year, belongs to every year it touches.
+        const events = Object.values(yield* Ref.get(store))
+          .flat()
+          .filter((event) => {
+            const years = eventYears(event);
+            return years !== null && years.first <= year && years.last >= year;
+          });
+        return {
+          calendars: seed.calendars,
+          events,
+          failures: [],
+          selectedCalendarIds: seed.calendars
+            .map((calendar) => calendar.id)
+            .filter((id) => !excluded.includes(id)),
+        };
+      }),
       persistSelection: (available, selected) =>
-        Effect.runSync(
-          Ref.set(
-            hidden,
-            available.filter((id) => !selected.includes(id)),
-          ),
+        Ref.set(
+          hidden,
+          available.filter((id) => !selected.includes(id)),
         ),
     };
-    const change = (
+    const change = Effect.fnUntraced(function* (
       calendarId: string,
       eventId: string,
       transform: (event: CalendarEvent) => CalendarEvent | null,
-    ) =>
-      Effect.gen(function* () {
-        const calendar = buildDemoYear(today.getFullYear(), today).calendars.find(
-          (item) => item.id === calendarId,
-        );
-        if (!isWritableCalendar(calendar))
-          return yield* Effect.fail(
-            new CalendarFailure({ message: "This calendar is read-only." }),
-          );
-        const years = yield* Ref.get(store);
-        if (
-          !Object.values(years).some((events) =>
-            events.some((event) => event.id === eventId && event.calendarId === calendarId),
-          )
+    ) {
+      const calendar = buildDemoYear(today.getFullYear(), today).calendars.find(
+        (item) => item.id === calendarId,
+      );
+      if (!isWritableCalendar(calendar))
+        return yield* new CalendarFailure({ message: "This calendar is read-only." });
+      const years = yield* Ref.get(store);
+      if (
+        !Object.values(years).some((events) =>
+          events.some((event) => event.id === eventId && event.calendarId === calendarId),
         )
-          return yield* Effect.fail(
-            new CalendarFailure({ message: "The event no longer exists." }),
-          );
-        yield* Ref.update(store, (current) =>
-          Object.fromEntries(
-            Object.entries(current).map(([year, events]) => [
-              year,
-              events.flatMap((event) => {
-                const next =
-                  event.id === eventId && event.calendarId === calendarId
-                    ? transform(event)
-                    : event;
-                return next ? [next] : [];
-              }),
-            ]),
-          ),
-        );
-      });
+      )
+        return yield* new CalendarFailure({ message: "The event no longer exists." });
+      yield* Ref.update(store, (current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([year, events]) => [
+            year,
+            events.flatMap((event) => {
+              const next =
+                event.id === eventId && event.calendarId === calendarId ? transform(event) : event;
+              return next ? [next] : [];
+            }),
+          ]),
+        ),
+      );
+    });
     const api: YearViewEventApi = {
-      createEvent: (calendar, input) =>
-        Effect.gen(function* () {
-          const id = yield* Ref.getAndUpdate(nextId, (value) => value + 1);
-          const year = Number(input.date.slice(0, 4));
-          const existing = yield* storedYear(year);
-          const event: CalendarEvent = {
-            id: `demo-local-${id}`,
-            calendarId: calendar.id,
-            calendarSummary: calendar.summary,
-            calendarColor: calendar.backgroundColor,
-            title: input.title,
-            start: input.date,
-            end: toDateInputValue(addDays(parseDateInput(input.date), 1)),
-            allDay: true,
-            isTimed: false,
-          };
-          yield* Ref.update(store, (current) => ({
-            ...current,
-            [year]: [...existing, event],
-          }));
-          return event;
-        }),
+      createEvent: Effect.fnUntraced(function* (
+        calendar: Parameters<YearViewEventApi["createEvent"]>[0],
+        input: Parameters<YearViewEventApi["createEvent"]>[1],
+      ) {
+        const id = yield* Ref.getAndUpdate(nextId, (value) => value + 1);
+        const year = Number(input.date.slice(0, 4));
+        const existing = yield* storedYear(year);
+        const event: CalendarEvent = {
+          id: `demo-local-${id}`,
+          calendarId: calendar.id,
+          calendarSummary: calendar.summary,
+          calendarColor: calendar.backgroundColor,
+          title: input.title,
+          start: input.date,
+          end: toDateInputValue(addDays(parseDateInput(input.date), 1)),
+          allDay: true,
+          isTimed: false,
+        };
+        yield* Ref.update(store, (current) => ({
+          ...current,
+          [year]: [...existing, event],
+        }));
+        return event;
+      }),
       updateEvent: (calendar, id, input) =>
         change(calendar, id, (event) => ({ ...event, title: input.title })),
       moveEvent: (calendar, id, dates) =>
@@ -175,7 +169,8 @@ export const browserPortsLayer = Layer.effect(
     const googleSource = makeGoogleDataSource(provideApp);
     const googleApi = makeGoogleEventApi(provideApp);
     return CalendarPorts.of({
-      boot: Effect.sync(() => {
+      boot: Effect.gen(function* () {
+        const sidebarCollapsed = yield* provideApp(readSidebarCollapsed);
         const theme = safeRead("theme", "system");
         return {
           href: currentHref(),
@@ -183,7 +178,7 @@ export const browserPortsLayer = Layer.effect(
           connected: hasStoredGoogleSession(),
           width: window.innerWidth,
           theme: theme === "light" || theme === "dark" ? theme : "system",
-          sidebarCollapsed: getStoredSidebarCollapsedPreference(),
+          sidebarCollapsed,
           fontSize: safeRead("julian.settings.fontSize", "medium"),
           density: safeRead("julian.settings.density", "comfortable"),
           platform: navigator.platform,
@@ -200,9 +195,7 @@ export const browserPortsLayer = Layer.effect(
           new URLSearchParams(window.location.search).get("code"),
         );
         if (!code)
-          return yield* Effect.fail(
-            new CalendarFailure({ message: "No authorization code received." }),
-          );
+          return yield* new CalendarFailure({ message: "No authorization code received." });
         yield* provideApp(Effect.flatMap(GoogleAuth, (auth) => auth.handleCallback(code)));
         yield* Effect.sync(markSessionHint);
       }),
@@ -221,7 +214,7 @@ export const browserPortsLayer = Layer.effect(
         }),
       load: (href) => Effect.sync(() => location.assign(href)),
       sidebar: (demo, collapsed) =>
-        demo ? Effect.void : Effect.sync(() => storeSidebarCollapsedPreference(collapsed)),
+        demo ? Effect.void : provideApp(storeSidebarCollapsed(collapsed)),
       preference: (key, value) =>
         Effect.sync(() => {
           try {
@@ -245,7 +238,7 @@ export const browserPortsLayer = Layer.effect(
         }),
     });
   }),
-);
+).pipe(Layer.provide(appLayer));
 
 export type PageEventTarget = "document" | "window";
 type PageEventsShape = {

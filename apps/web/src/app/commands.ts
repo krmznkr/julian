@@ -47,13 +47,13 @@ export class LeavePage extends Command.Service<LeavePage>()("julian/LeavePage", 
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class LoadYear extends Command.Service<LoadYear>()("julian/LoadYear", {
   args: {
-    year: Schema.Number,
-    id: Schema.Number,
+    year: Schema.Finite,
+    id: Schema.Finite,
     demo: Schema.Boolean,
     reset: Schema.Boolean,
     fresh: Schema.Boolean,
     // Milliseconds to wait first, so years a fast scroll only passes are never asked for.
-    delay: Schema.Number,
+    delay: Schema.Finite,
   },
   success: Message,
   // Years load one at a time, nearest first. A newer load interrupts the one in
@@ -98,14 +98,13 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
           const api = ports.api(demo);
           if (operation === "create") {
             if (!calendar)
-              return yield* Effect.fail(
-                new CalendarFailure({ message: "Connect a writable calendar to create events." }),
-              );
+              return yield* new CalendarFailure({
+                message: "Connect a writable calendar to create events.",
+              });
             const created = yield* api.createEvent(calendar, { title, date });
             return Message.SucceededMutation({ operation, event: created, key: null, title });
           }
-          if (!event)
-            return yield* Effect.fail(new CalendarFailure({ message: "Choose an event first." }));
+          if (!event) return yield* new CalendarFailure({ message: "Choose an event first." });
           if (operation === "edit") yield* api.updateEvent(event.calendarId, event.id, { title });
           else yield* api.deleteEvent(event.calendarId, event.id);
           return Message.SucceededMutation({ operation, event, key: null, title });
@@ -119,7 +118,7 @@ export class MutateEvent extends Command.Service<MutateEvent>()("julian/MutateEv
 // oxlint-disable-next-line functional/no-classes -- Effect UI Command services are classes.
 export class MoveEvent extends Command.Service<MoveEvent>()("julian/MoveEvent", {
   args: {
-    id: Schema.Number,
+    id: Schema.Finite,
     before: Event,
     date: Schema.String,
     demo: Schema.Boolean,
@@ -134,7 +133,7 @@ export class MoveEvent extends Command.Service<MoveEvent>()("julian/MoveEvent", 
         Effect.gen(function* () {
           if (fail && demo) {
             yield* Effect.sleep("700 millis");
-            return yield* Effect.fail(new CalendarFailure({ message: "Simulated save failure." }));
+            return yield* new CalendarFailure({ message: "Simulated save failure." });
           }
           yield* ports
             .api(demo)
@@ -162,7 +161,7 @@ export class PersistSelection extends Command.Service<PersistSelection>()(
     Effect.gen(function* () {
       const ports = yield* CalendarPorts;
       return ({ demo, available, selected }) =>
-        Effect.sync(() => ports.source(demo).persistSelection(available, selected));
+        ports.source(demo).persistSelection(available, selected);
     }),
   );
 }
@@ -326,12 +325,12 @@ export const SettleScroll = Command.make("SettleScroll", { mode: "switch" }, () 
 
 export const DigitTimeout = Command.make(
   "DigitTimeout",
-  { args: { id: Schema.Number }, mode: "switch" },
+  { args: { id: Schema.Finite }, mode: "switch" },
   ({ id }) => Effect.sleep("450 millis").pipe(Effect.as(Message.ElapsedDigits({ id }))),
 );
 
 export const TourTick = Command.make(
   "TourTick",
-  { args: { step: Schema.Number, millis: Schema.Number }, mode: "switch" },
+  { args: { step: Schema.Finite, millis: Schema.Finite }, mode: "switch" },
   ({ step, millis }) => Effect.sleep(millis).pipe(Effect.as(Message.AdvancedTour({ step }))),
 );

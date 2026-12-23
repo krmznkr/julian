@@ -51,7 +51,7 @@ export type YearViewDataSource = {
   readonly persistSelection: (
     availableIds: ReadonlyArray<string>,
     selectedIds: ReadonlyArray<string>,
-  ) => void;
+  ) => Effect.Effect<void>;
 };
 
 /** How the year view creates, renames and removes events. */

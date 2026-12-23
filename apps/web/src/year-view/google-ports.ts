@@ -2,7 +2,7 @@
 //
 // `provide` supplies the app services, which leaves each port an Effect with no
 // requirements that the year view can fork and interrupt. The app passes the
-// shared runtime's `provideApp`; tests pass a layer over a stubbed fetch.
+// services its browser ports captured; tests pass a layer over a stubbed fetch.
 import { Effect, Ref } from "effect";
 import { GoogleAuth } from "@julian/google/google-auth";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
@@ -11,7 +11,7 @@ import type {
   YearViewEventApi,
   YearViewLoadResult,
 } from "@/year-view/year-view-ports";
-import { saveSelectedCalendarIdsSync } from "@/lib/calendar-selection";
+import { saveSelectedCalendarIds } from "@/lib/calendar-selection";
 import {
   loadCalendarSources,
   loadCalendarYear,
@@ -48,7 +48,8 @@ export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
           return yield* loadCalendarYear(year, sources);
         }),
       ),
-    persistSelection: saveSelectedCalendarIdsSync,
+    persistSelection: (available, selected) =>
+      provide(saveSelectedCalendarIds(available, selected)),
   };
 }
 

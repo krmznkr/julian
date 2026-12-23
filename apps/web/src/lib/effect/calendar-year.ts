@@ -150,49 +150,48 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
   } satisfies YearData;
 });
 
-const loadTaskEvents = (
+const loadTaskEvents = Effect.fnUntraced(function* (
   tasksApi: GoogleTasksShape,
   concurrency: number,
-): Effect.Effect<Pick<YearData, "events" | "failures">, GoogleApiFailure> =>
-  Effect.gen(function* () {
-    const lists = yield* tasksApi.listTaskLists;
+): Effect.fn.Return<Pick<YearData, "events" | "failures">, GoogleApiFailure> {
+  const lists = yield* tasksApi.listTaskLists;
 
-    const perList = yield* Effect.forEach(
-      lists,
-      (list) => optional(`task-list:${list.id}`, [], tasksApi.listTasks(list.id)),
-      { concurrency },
-    );
+  const perList = yield* Effect.forEach(
+    lists,
+    (list) => optional(`task-list:${list.id}`, [], tasksApi.listTasks(list.id)),
+    { concurrency },
+  );
 
-    const events = perList
-      .flatMap((result) => result.value)
-      .flatMap((task): ReadonlyArray<CalendarEvent> => {
-        if (task.due === undefined || task.status === "completed") return [];
+  const events = perList
+    .flatMap((result) => result.value)
+    .flatMap((task): ReadonlyArray<CalendarEvent> => {
+      if (task.due === undefined || task.status === "completed") return [];
 
-        const due = new Date(task.due);
-        if (Number.isNaN(due.getTime())) return [];
-        const start = toUtcDateOnly(due);
-        const end = toUtcDateOnly(
-          new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate() + 1)),
-        );
+      const due = new Date(task.due);
+      if (Number.isNaN(due.getTime())) return [];
+      const start = toUtcDateOnly(due);
+      const end = toUtcDateOnly(
+        new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate() + 1)),
+      );
 
-        return [
-          {
-            id: `task:${task.id}`,
-            title: task.title === undefined || task.title === "" ? "(No title)" : task.title,
-            description: task.notes ?? null,
-            start,
-            end,
-            allDay: true,
-            isTimed: false,
-            calendarId: TASKS_CALENDAR_ID,
-            calendarColor: TASKS_CALENDAR_COLOR,
-            calendarSummary: "Tasks",
-            htmlLink: null,
-          },
-        ];
-      });
-    return {
-      events,
-      failures: perList.flatMap((result) => (result.failure === undefined ? [] : [result.failure])),
-    };
-  });
+      return [
+        {
+          id: `task:${task.id}`,
+          title: task.title === undefined || task.title === "" ? "(No title)" : task.title,
+          description: task.notes ?? null,
+          start,
+          end,
+          allDay: true,
+          isTimed: false,
+          calendarId: TASKS_CALENDAR_ID,
+          calendarColor: TASKS_CALENDAR_COLOR,
+          calendarSummary: "Tasks",
+          htmlLink: null,
+        },
+      ];
+    });
+  return {
+    events,
+    failures: perList.flatMap((result) => (result.failure === undefined ? [] : [result.failure])),
+  };
+});

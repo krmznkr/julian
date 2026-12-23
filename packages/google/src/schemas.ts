@@ -14,7 +14,7 @@ import { Schema } from "effect";
 // OAuth token endpoint (via the Worker proxy) response.
 export const TokenResponse = Schema.Struct({
   access_token: Schema.String,
-  expires_in: Schema.Number,
+  expires_in: Schema.Finite,
   refresh_token: Schema.optionalKey(Schema.String),
 });
 export interface TokenResponse extends Schema.Schema.Type<typeof TokenResponse> {}

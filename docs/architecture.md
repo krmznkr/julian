@@ -235,7 +235,8 @@ a full navigation to their prerendered HTML pages.
 The shared data and event ports remain in
 `year-view/year-view-ports.ts`. `CalendarPorts` selects the Google
 adapters for signed-in routes and an Effect Ref store for the demo. Google
-requests still use the existing service graph in `lib/effect/runtime.ts`.
+requests use the service graph in `lib/effect/runtime.ts`, which
+`browserPortsLayer` builds once when the component mounts.
 Calendar content stays in the browser; no new server or storage is involved.
 
 `LoadYear` runs in Effect UI's `switch` mode: starting a load while another is

@@ -101,10 +101,9 @@ const readJsonBody = (request: Request) => {
     (reader) => Effect.sync(() => reader.releaseLock()),
   ).pipe(
     Effect.flatMap((bytes) =>
-      Effect.try({
-        try: (): unknown => JSON.parse(new TextDecoder().decode(bytes)),
-        catch: () => rejectOAuth(400, "bad_request", "Invalid JSON body"),
-      }),
+      Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        new TextDecoder().decode(bytes),
+      ).pipe(Effect.mapError(() => rejectOAuth(400, "bad_request", "Invalid JSON body"))),
     ),
   );
 };

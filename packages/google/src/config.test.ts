@@ -9,9 +9,7 @@ import { ConfigProvider, Effect, Exit, Layer } from "effect";
 import { AppConfig, GOOGLE_SCOPES, appConfigLayer } from "./config";
 
 const loadConfig = (env: Record<string, string | undefined>) =>
-  Effect.gen(function* () {
-    return yield* AppConfig;
-  }).pipe(
+  AppConfig.pipe(
     Effect.provide(
       appConfigLayer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env)))),
     ),

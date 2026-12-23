@@ -47,7 +47,7 @@ const ports: PortsShape = {
         selectedCalendarIds: ["c"],
         failures: [],
       }),
-    persistSelection: () => undefined,
+    persistSelection: () => Effect.void,
   }),
   api: () => ({
     createEvent: () => Effect.succeed(event),
@@ -70,6 +70,11 @@ const commands = (shape: PortsShape) =>
     Layer.provide(Layer.succeed(CalendarPorts, CalendarPorts.of(shape))),
   );
 const layer = commands(ports);
+// The demo seeds its events around today, which the test clock decides.
+const onDemoDay = <A, E>(effect: Effect.Effect<A, E, CalendarPorts>) =>
+  TestClock.setTime(new Date(2026, 2, 10, 12).getTime()).pipe(
+    Effect.andThen(Effect.provide(effect, browserPortsLayer)),
+  );
 
 describe("I/O commands", () => {
   it.effect("loads, mutates and authenticates through injectable ports", () =>
@@ -158,7 +163,7 @@ describe("I/O commands", () => {
           ...ports,
           connect: failing,
           callback: failing,
-          source: () => ({ load: () => failing, persistSelection: () => undefined }),
+          source: () => ({ load: () => failing, persistSelection: () => Effect.void }),
           api: () => ({ ...ports.api(false), moveEvent: () => failing }),
         }),
       ),
@@ -190,7 +195,7 @@ describe("I/O commands", () => {
         (yield* Effect.flip(browser.api(true).deleteEvent("demo-personal", "missing")))._tag,
       ).toBe("CalendarFailure");
       expect((yield* Effect.flip(browser.callback)).message).toContain("authorization code");
-    }).pipe(Effect.provide(browserPortsLayer)),
+    }).pipe(onDemoDay),
   );
 
   it.effect("waits before loading a year that scrolling may only pass", () =>
@@ -225,6 +230,6 @@ describe("I/O commands", () => {
       expect(later.events).toContainEqual({ ...created, ...dates });
       const keys = later.events.map((item) => `${item.calendarId}/${item.id}`);
       expect(new Set(keys).size).toBe(keys.length);
-    }).pipe(Effect.provide(browserPortsLayer)),
+    }).pipe(onDemoDay),
   );
 });

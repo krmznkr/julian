@@ -9,9 +9,7 @@ import * as TestEnv from "./testing";
 const stubbedFetch = (responses: ReadonlyArray<Response | (() => Response)>) =>
   Effect.gen(function* () {
     const stub = yield* TestEnv.makeFetchStub(responses);
-    const fetch = yield* Effect.gen(function* () {
-      return yield* FetchHttpClient.Fetch;
-    }).pipe(Effect.provide(stub.layer));
+    const fetch = yield* FetchHttpClient.Fetch.pipe(Effect.provide(stub.layer));
     return { stub, fetch };
   });
 
