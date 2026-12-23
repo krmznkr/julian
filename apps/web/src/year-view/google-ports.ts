@@ -32,7 +32,7 @@ export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
   const known = Ref.makeUnsafe<ReadonlyArray<CalendarSummary> | null>(null);
   return {
     // No dummy data: until Google Calendar is connected the view is empty and
-    // the sidebar just offers the Connect button.
+    // Settings offers the Connect button.
     load: (year, fresh) =>
       provide(
         Effect.gen(function* () {

@@ -126,6 +126,11 @@ const emptyMonth = (column: number): GridMonth => {
 export const eventsInYear = (source: Source, year: number): readonly Event[] =>
   timelineOf(source).get(year)?.events ?? [];
 
+/** The visible events of every loaded year, each once. */
+export const visibleEvents = (source: Source): readonly Event[] => [
+  ...new Set([...timelineOf(source).values()].flatMap((year) => year.events)),
+];
+
 /** The month a column shows. The same object as before unless its year changed. */
 export const monthAt = (source: Source, column: number): GridMonth =>
   timelineOf(source).get(columnMonth(column).year)?.months().get(column) ?? emptyMonth(column);

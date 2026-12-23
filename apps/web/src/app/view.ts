@@ -1,13 +1,4 @@
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  Settings2,
-  X,
-} from "lucide";
+import { CalendarDays, ChevronLeft, ChevronRight, Layers, Search, Settings2, X } from "lucide";
 import { cn } from "@/lib/utils";
 import { Message, isLoading, visibleYearEventCount, type Model } from "./model";
 import { act, monthName, type Builder, type Content } from "./html";
@@ -15,7 +6,6 @@ import { dayDetails, dialogView } from "./dialogs";
 import { gridView } from "./grid-view";
 import { icon } from "./icons";
 import { EventSearch, MainContent } from "./refs";
-import { calendars } from "./sidebar-view";
 import { buttonClass, inputClass } from "./ui";
 
 const todayLabel = new Intl.DateTimeFormat("en", {
@@ -48,9 +38,11 @@ const syncFailure = (model: Model, h: Builder) => {
     .attr("aria-atomic", "true")
     .children(
       label &&
-        h.span
+        h.button
+          .attr("type", "button")
+          .on("click", act("calendars"))
           .class(
-            "inline-flex max-w-[9rem] min-w-0 items-center gap-2 rounded-full border border-destructive/40 bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-foreground md:max-w-[5.5rem] lg:max-w-[9rem] 2xl:max-w-[14rem]",
+            "inline-flex max-w-[9rem] cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none min-w-0 items-center gap-2 rounded-full border border-destructive/40 bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-foreground md:max-w-[5.5rem] lg:max-w-[9rem] 2xl:max-w-[14rem]",
           )
           .children(
             h.span
@@ -132,6 +124,27 @@ const yearNavigator = (model: Model, h: Builder) =>
       .children(icon(h, ChevronRight)),
   );
 
+// Says when a calendar is hidden, so events never go missing without a trace.
+const calendarsButton = (model: Model, h: Builder, extra: string, label: string) => {
+  const shown = model.selectedCalendarIds.length;
+  const total = model.calendars.length;
+  const count = shown < total ? `${shown}/${total}` : null;
+  return h.button
+    .attr("type", "button")
+    .class(buttonClass("ghost", "sm", cn("px-2", extra)))
+    .attr("aria-label", `Open calendars${count ? `, ${shown} of ${total} shown` : ""}`)
+    .attr("aria-haspopup", "dialog")
+    .attr("aria-expanded", `${model.dialog === "calendars"}`)
+    .attr("aria-keyshortcuts", "C")
+    .attr("title", "Calendars (C)")
+    .on("click", act("calendars"))
+    .children(
+      icon(h, Layers, "size-4"),
+      h.span.class(label).children("Calendars"),
+      count && h.span.class("text-xs text-muted-foreground tabular-nums").children(count),
+    );
+};
+
 const topBarActions = (model: Model, h: Builder) => [
   h.div.class("hidden h-6 w-px bg-border/70 md:block"),
   h.button
@@ -153,15 +166,7 @@ const topBarActions = (model: Model, h: Builder) => [
         h.option.attr("value", String(month)).children(monthName(month)),
       ),
     ),
-  h.button
-    .attr("type", "button")
-    .class(buttonClass("ghost", "sm", "px-2 md:hidden"))
-    .attr("aria-label", "Open calendars")
-    .on("click", act("calendars"))
-    .children(
-      icon(h, CalendarDays, "size-4 min-[440px]:hidden"),
-      h.span.class("hidden min-[440px]:inline").children("Calendars"),
-    ),
+  calendarsButton(model, h, "md:hidden", "hidden min-[440px]:inline"),
 ];
 
 // One box: type to filter the events on screen, or open the commands from its end.
@@ -241,22 +246,12 @@ const topbar = (model: Model, h: Builder) =>
           "flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 md:grid md:h-16 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-2 md:px-3 md:py-0 lg:gap-3 lg:px-4 xl:grid-cols-[minmax(200px,260px)_minmax(0,1fr)_auto] xl:gap-4 xl:px-7",
         )
         .children(
-          h.div.class("flex h-10 items-center gap-2").children(
-            h.button
-              .attr("type", "button")
-              .class(
-                buttonClass(
-                  "ghost",
-                  "icon-sm",
-                  "hidden size-8 text-muted-foreground/70 hover:text-foreground md:inline-flex",
-                ),
-              )
-              .attr("aria-label", model.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")
-              .attr("aria-pressed", `${model.sidebarCollapsed}`)
-              .on("click", act("sidebar"))
-              .children(icon(h, model.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose)),
-            logo(h),
-          ),
+          h.div
+            .class("flex h-10 items-center gap-2")
+            .children(
+              logo(h),
+              calendarsButton(model, h, "hidden md:inline-flex", "hidden lg:inline"),
+            ),
           h.div
             .class(
               "order-last flex w-full min-w-0 items-center justify-center gap-2 md:order-none md:w-auto",
@@ -395,30 +390,6 @@ const calendarScreen = (model: Model, h: Builder) =>
     h.div.class("print:hidden").attr("data-app-chrome", "").children(topbar(model, h)),
     model.page === "demo" && demoBar(model, h),
     h.div.class("flex min-h-0 flex-1 overflow-hidden").children(
-      h.aside
-        .class(
-          cn(
-            "relative hidden shrink-0 flex-col bg-card print:hidden md:flex",
-            model.sidebarCollapsed
-              ? "w-0 border-r border-transparent"
-              : "w-72 border-r border-border/60",
-          ),
-        )
-        .attr("aria-label", "Calendars")
-        .attr("aria-hidden", model.sidebarCollapsed ? "true" : undefined)
-        .attr("inert", model.sidebarCollapsed ? "" : undefined)
-        .children(
-          h.div
-            .class(
-              cn(
-                "scrollbar-minimal h-full",
-                model.sidebarCollapsed
-                  ? "pointer-events-none overflow-hidden px-0 py-0 opacity-0"
-                  : "overflow-y-auto px-4 py-4",
-              ),
-            )
-            .children(!model.sidebarCollapsed && model.width >= 768 && calendars(model, h)),
-        ),
       h.main
         .id("main-content")
         .ref(MainContent)

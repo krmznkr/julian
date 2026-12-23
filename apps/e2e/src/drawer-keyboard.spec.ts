@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { YEAR, expect, test, yearGrid } from "./fixtures";
 
-// Below 768px the Calendars sidebar is a modal drawer. These drive it with the
+// Below 768px the Calendars panel is a modal drawer. These drive it with the
 // keyboard only, at the narrowest phone, a Pixel 7 and the widest drawer width.
 
 const drawer = (page: Page) => page.getByRole("dialog", { name: "Calendars" });
@@ -43,9 +43,9 @@ for (const width of [320, 412, 767]) {
       }) => {
         await openWithKeyboard(page);
         const panel = drawer(page);
-        const connect = panel.getByRole("button", { name: "Connect Google Calendar" });
+        const close = panel.getByRole("button", { name: "Close", exact: true });
         const lastCalendar = panel.getByRole("checkbox", { name: "Birthdays" });
-        await expect(connect).toBeFocused();
+        await expect(close).toBeFocused();
         await expect(page.locator("#main-content")).toHaveAttribute("inert", "");
 
         // A full lap of Tab never leaves the drawer and comes back around.
@@ -55,7 +55,7 @@ for (const width of [320, 412, 767]) {
         }
         await lastCalendar.focus();
         await page.keyboard.press("Tab");
-        await expect(connect).toBeFocused();
+        await expect(close).toBeFocused();
         await page.keyboard.press("Shift+Tab");
         await expect(lastCalendar).toBeFocused();
 
@@ -67,7 +67,7 @@ for (const width of [320, 412, 767]) {
         // The backdrop closes it the same way. Its exposed strip is the right edge.
         await openWithKeyboard(page);
         await page
-          .getByRole("button", { name: "Close sidebar" })
+          .getByRole("button", { name: "Close calendars" })
           .click({ position: { x: width - 12, y: 300 } });
         await expect(panel).toBeHidden();
         await expect(opener(page)).toBeFocused();
@@ -168,7 +168,9 @@ for (const width of [320, 412, 767]) {
         await focusInsideDrawer(page);
       });
 
-      test("widening past 768px releases the drawer and keeps state", async ({ demo: page }) => {
+      test("widening past 768px keeps the panel, its focus and its state", async ({
+        demo: page,
+      }) => {
         await search(page).fill("lisbon");
         await openWithKeyboard(page);
         const travel = drawer(page).getByRole("checkbox", { name: "Travel" });
@@ -176,28 +178,36 @@ for (const width of [320, 412, 767]) {
         await page.keyboard.press("Space");
         await expect(travel).not.toBeChecked();
 
-        await page.setViewportSize({ width: 768, height: 839 });
+        await page.setViewportSize({ width: 1100, height: 839 });
+        await expect(travel).toBeVisible();
+        await expect(travel).toBeFocused();
+        await expect(travel).not.toBeChecked();
+        await page.keyboard.press("Escape");
         await expect(drawer(page)).toBeHidden();
         await expect(page.locator("#main-content")).not.toHaveAttribute("inert");
-        await expect(yearGrid(page)).toBeFocused();
-        // The grid takes keys again, and nothing locked the page's scrolling.
-        await page.keyboard.press("ArrowDown");
-        await expect(yearGrid(page)).toBeFocused();
-        const overflow = await page.evaluate(() => getComputedStyle(document.body).overflow);
-        expect(overflow).not.toBe("hidden");
-        await expect(page.getByRole("checkbox", { name: "Travel" })).not.toBeChecked();
         await expect(search(page)).toHaveValue("lisbon");
-
-        await page.setViewportSize({ width, height: 839 });
-        await expect(drawer(page)).toBeHidden();
-        await openWithKeyboard(page);
-        await focusInsideDrawer(page);
       });
     });
   }
 }
 
 test.describe("desktop", () => {
+  test("C opens the calendars below the top bar, numbers toggle them, and C closes", async ({
+    demo: page,
+  }) => {
+    await page.keyboard.press("c");
+    const travel = drawer(page).getByRole("checkbox", { name: "Travel" });
+    await expect(travel).toBeChecked();
+    const box = await drawer(page).locator("[data-slot=dialog-content]").boundingBox();
+    const bar = await page.locator("header").boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 8);
+    await page.keyboard.press("4");
+    await expect(travel).not.toBeChecked();
+    await page.keyboard.press("c");
+    await expect(drawer(page)).toBeHidden();
+    await expect(yearGrid(page)).toBeFocused();
+  });
+
   test("Commands hands focus back to the grid, and Enter on a top-bar button presses it", async ({
     demo: page,
   }) => {

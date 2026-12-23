@@ -80,10 +80,14 @@ describe("keyMessage", () => {
   it("keeps the chords browsers leave free, and symbols typed with AltGr or Option", () => {
     expect(key(document.body, { key: "Backspace", ctrlKey: true })).toMatchObject({ mod: true });
     expect(key(document.body, { key: "ArrowDown", altKey: true })).toMatchObject({ alt: true });
-    expect(key(document.body, { key: "[", ctrlKey: true, altKey: true })).toMatchObject({
-      key: "[",
+    expect(key(document.body, { key: "ArrowUp", altKey: true, shiftKey: true })).toMatchObject({
+      alt: true,
+      shift: true,
     });
-    expect(key(document.body, { key: "]", altKey: true })).toMatchObject({ key: "]" });
+    expect(key(document.body, { key: "/", ctrlKey: true, altKey: true })).toMatchObject({
+      key: "/",
+    });
+    expect(key(document.body, { key: "?", altKey: true })).toMatchObject({ key: "?" });
   });
 
   it("ignores keys without a shortcut, composition and handled events", () => {
@@ -107,6 +111,10 @@ describe("keyMessage", () => {
     expect(
       key(root.querySelector("#event-search")!, { key: "Escape", code: "Escape" }),
     ).toMatchObject({ area: "search" });
+    expect(
+      key(root.querySelector("#event-search")!, { key: "Enter", code: "Enter" }),
+    ).toMatchObject({ area: "search" });
+    expect(key(root.querySelector("#title")!, { key: "Enter", code: "Enter" })).toBeUndefined();
     // A checkbox is not a text field, so global shortcuts still apply.
     expect(key(root.querySelector("#check")!, { key: "t", code: "KeyT" })).toMatchObject({
       key: "t",
@@ -119,20 +127,16 @@ describe("keyMessage", () => {
     expect(key(root.querySelector("#a")!, { key: " ", code: "Space" })).toBeUndefined();
   });
 
-  it("keeps arrow keys native in the sidebar and toolbar but passes shortcuts through", () => {
+  it("keeps arrow keys native in the calendars panel and toolbar but passes shortcuts through", () => {
     const root = mount(
-      `<aside data-sidebar-root><button id="cal">Work</button></aside>
-       <div data-mobile-sidebar><button id="mobile">Home</button></div>
+      `<dialog data-calendars-panel><button id="cal">Work</button></dialog>
        <header data-app-chrome><button id="today">Today</button></header>`,
     );
-    for (const id of ["#cal", "#mobile", "#today"]) {
+    for (const id of ["#cal", "#today"]) {
       expect(key(root.querySelector(id)!, { key: "ArrowDown", code: "ArrowDown" })).toBeUndefined();
     }
     expect(key(root.querySelector("#cal")!, { key: "?", code: "Slash" })).toMatchObject({
-      area: "sidebar",
-    });
-    expect(key(root.querySelector("#mobile")!, { key: "Escape", code: "Escape" })).toMatchObject({
-      area: "sidebar",
+      area: "panel",
     });
     expect(key(root.querySelector("#today")!, { key: "t", code: "KeyT" })).toMatchObject({
       area: "toolbar",

@@ -43,7 +43,7 @@ export const inputClass = (className = "") =>
 
 // A calendar's toggle: filled with the calendar's own color (`--calendar-color`)
 // when on, an outline in that color when off, so the row needs no separate swatch.
-// `--calendar-mark` is the check mark that reads on that color (sidebar-view.ts).
+// `--calendar-mark` is the check mark that reads on that color (calendars-panel.ts).
 export const calendarCheckboxClass = cn(
   "peer size-4 shrink-0 appearance-none rounded-[4px] border-[1.5px] border-[color-mix(in_srgb,var(--calendar-color)_50%,var(--foreground))] bg-transparent bg-center bg-no-repeat transition-colors outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation",
   "checked:border-[var(--calendar-color)] checked:bg-[var(--calendar-color)] checked:bg-[length:0.875rem] checked:bg-[image:var(--calendar-mark)]",

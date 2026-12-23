@@ -79,7 +79,7 @@ The existing year-view data and event ports remain in
 `src/year-view/year-view-ports.ts`. `CalendarPorts` supplies the
 Google adapters or an Effect Ref store for the demo. Refreshes cancel stale
 loads. Event writes run independently, and failed optimistic moves restore
-only their event's dates. Demo edits, filters and sidebar preferences stay in
+only their event's dates. Demo edits, filters and hidden calendars stay in
 memory; signed-in preferences use browser storage.
 
 Use the existing production Playwright suite to check keyboard, touch, print,
@@ -115,7 +115,7 @@ bun run test:lighthouse
   search, moving events by drag and keyboard, the one-page print, creating/renaming/deleting an
   event, the theme toggle in Settings, shortcut-help labels for Linux, Windows and macOS (Ctrl or ⌘),
   day-number contrast in both themes, a Pixel 7 viewport with touch input, the
-  narrow-screen Calendars drawer from the keyboard (focus, Tab, Escape, `/`, `K`, resizing),
+  Calendars panel from the keyboard on phones and desktops (focus, Tab, Escape, `/`, `K`, resizing),
   the month rows on wide screens (twelve months on one screen, weekends lined up, the switch to columns),
   the current month opening fully in view on phones, the demo banner and tour row staying compact on
   phones and on one line on desktops (month headers within the top 200px on a Pixel 7, nothing clipped at 320px), and a late-month today staying fully in view
@@ -126,8 +126,8 @@ bun run test:lighthouse
 - **axe** (`src/a11y.spec.ts`) fails on any serious or critical violation. It
   scans the demo with its banner and tour row visible and `/home`, `/privacy`,
   and `/terms` in light and dark themes on desktop and a Pixel 7 with touch input.
-  Desktop scans also cover open day details and the event dialog, and a
-  collapsed desktop sidebar must leave no empty "Calendars" landmark. The
+  Desktop scans also cover open day details, the event dialog and the Calendars
+  panel. The
   moderate findings that remain are listed, with reasons, at the top of that
   file.
 - **Lighthouse CI** (`lighthouserc.json`) runs three mobile-emulated passes over
@@ -197,7 +197,7 @@ verification is enabled on the public account.
 ## Data and state
 
 After OAuth, the browser loads calendars and year events from Google Calendar.
-OAuth tokens, hidden-calendar selection, sidebar state, and theme preferences
+OAuth tokens, hidden-calendar selection and theme preferences
 are stored in browser local storage.
 There is no Julian database.
 

@@ -9,7 +9,6 @@ export const EventTitle = Html.ref("EventTitle", "input");
 export const MoveDate = Html.ref("MoveDate", "input");
 export const ConfirmDelete = Html.ref("ConfirmDelete", "button");
 export const CommandSearch = Html.ref("CommandSearch", "input");
-export const DrawerConnect = Html.ref("DrawerConnect", "button");
 export const DialogClose = Html.ref("DialogClose", "button");
 
 /** An element focus can move to. */

@@ -26,7 +26,7 @@ export type YearViewLoadResult = {
   readonly events: ReadonlyArray<CalendarEvent>;
   /**
    * Calendars that could not be loaded while the rest succeeded.
-   * Empty means the year is complete — which is what lets the sidebar say "we
+   * Empty means the year is complete — which is what lets the app say "we
    * could not load these" instead of implying you have no events.
    */
   readonly failures: ReadonlyArray<YearSourceFailure>;

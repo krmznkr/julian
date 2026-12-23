@@ -162,7 +162,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 async function hideCalendars(page: Page) {
+  await page.keyboard.press("c");
   const shown = page.getByRole("checkbox", { checked: true });
   while ((await shown.count()) > 0) await shown.first().uncheck();
+  await expect(page.getByRole("checkbox")).not.toHaveCount(0);
   await expect(shown).toHaveCount(0);
+  await page.keyboard.press("Escape");
 }

@@ -19,8 +19,6 @@ const keys = new Set([
   "Escape",
   "?",
   "/",
-  "[",
-  "]",
   "Backspace",
   "n",
   "e",
@@ -28,10 +26,12 @@ const keys = new Set([
   "t",
   "r",
   "s",
+  "c",
+  "g",
   "k",
 ]);
-// Characters some keyboards type with AltGr or Option, such as [ on a German one.
-const typedWithAlt = new Set(["[", "]", "/", "?"]);
+// Characters some keyboards type with AltGr or Option.
+const typedWithAlt = new Set(["/", "?"]);
 // Ctrl, Command and Alt chords belong to the browser: reload, find, tabs, history.
 // Taking one would also cancel it, so the app keeps only the few browsers leave free.
 const isBrowserShortcut = (event: KeyboardEvent) => {
@@ -53,13 +53,18 @@ export const keyMessage = (event: KeyboardEvent): Option.Option<Message> => {
       ? "search"
       : typing
         ? "input"
-        : target?.closest("[data-mobile-sidebar], [data-sidebar-root]")
-          ? "sidebar"
+        : target?.closest("[data-calendars-panel]")
+          ? "panel"
           : target?.closest("[data-app-chrome]")
             ? "toolbar"
             : "grid";
-  if (typing && event.key !== "Escape") return Option.none();
-  if ((event.key === "Enter" || event.key === " ") && target?.closest("button, a, input, select"))
+  const opensMatch = area === "search" && event.key === "Enter";
+  if (typing && event.key !== "Escape" && !opensMatch) return Option.none();
+  if (
+    !opensMatch &&
+    (event.key === "Enter" || event.key === " ") &&
+    target?.closest("button, a, input, select")
+  )
     return Option.none();
   if (
     !keys.has(event.key) &&
@@ -68,9 +73,9 @@ export const keyMessage = (event: KeyboardEvent): Option.Option<Message> => {
     !/^Numpad\d$/.test(event.code)
   )
     return Option.none();
-  // Preserve native controls in the sidebar and toolbar while keeping global shortcuts.
+  // Preserve native controls in the calendars panel and toolbar while keeping global shortcuts.
   if (
-    (area === "sidebar" || area === "toolbar") &&
+    (area === "panel" || area === "toolbar") &&
     [
       "ArrowUp",
       "ArrowDown",

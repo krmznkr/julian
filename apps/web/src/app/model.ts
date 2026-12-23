@@ -6,8 +6,10 @@ import {
   columnOf,
   isWritableCalendar,
   parseDateInput,
+  parseEventBoundary,
+  toDateInputValue,
 } from "@julian/domain";
-import { eventsInYear, monthAt } from "./timeline";
+import { eventsInYear, monthAt, visibleEvents } from "./timeline";
 
 // Google adapters may include an explicit undefined for optional wire fields.
 const optionalText = Schema.optional(Schema.NullOr(Schema.String));
@@ -53,6 +55,7 @@ const Dialog = Schema.Literals([
   "commands",
   "settings",
   "calendars",
+  "go-to-date",
 ]);
 export type Dialog = typeof Dialog.Type;
 export const Model = Schema.Struct({
@@ -86,8 +89,9 @@ export const Model = Schema.Struct({
   yearInput: Schema.String,
   query: Schema.String,
   commandQuery: Schema.String,
+  // The highlighted command, which Enter runs.
+  commandIndex: Schema.Finite,
   connecting: Schema.Boolean,
-  sidebarCollapsed: Schema.Boolean,
   width: Schema.Finite,
   // The columns on screen; see `columnOf` in packages/domain.
   firstMonth: Schema.Finite,
@@ -120,8 +124,8 @@ const Action = Schema.Literals([
   "previous-year",
   "next-year",
   "refresh",
-  "sidebar",
   "calendars",
+  "go-to-date",
   "close-dialog",
   "create",
   "edit",
@@ -149,7 +153,6 @@ export const Message = UiSchema.TaggedEnum({
     connected: Schema.Boolean,
     width: Schema.Finite,
     theme: Schema.Literals(["system", "light", "dark"]),
-    sidebarCollapsed: Schema.Boolean,
     fontSize: Schema.String,
     density: Schema.String,
     platform: Schema.String,
@@ -178,6 +181,7 @@ export const Message = UiSchema.TaggedEnum({
   ClickedCalendar: { id: Schema.String },
   SelectedMonth: { month: Schema.Finite },
   SubmittedCommand: {},
+  MovedCommand: { step: Schema.Finite },
   ChangedSetting: { field: Schema.Literals(["fontSize", "density"]), value: Schema.String },
   PressedKey: {
     key: Schema.String,
@@ -244,6 +248,21 @@ export const eventsForDate = (model: Model): readonly Event[] => {
   );
   return [...month.events.values()].filter((event) => keys.has(eventKey(event)));
 };
+/** The day an event starts on, in the display time zone. */
+export const startDay = (event: Event) =>
+  toDateInputValue(parseEventBoundary(event.start, event.allDay));
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** Every visible event with the day it starts on, in order: all-day events first on a day. */
+export const eventsInOrder = (model: Model) =>
+  visibleEvents(model)
+    .map((event) => ({ event, day: startDay(event) }))
+    .sort(
+      (a, b) =>
+        compareText(a.day, b.day) ||
+        Number(b.event.allDay) - Number(a.event.allDay) ||
+        compareText(a.event.start, b.event.start) ||
+        compareText(eventKey(a.event), eventKey(b.event)),
+    );
 export const initialModel = (href = ""): Model => ({
   page: "loading",
   href,
@@ -272,8 +291,8 @@ export const initialModel = (href = ""): Model => ({
   yearInput: "2026",
   query: "",
   commandQuery: "",
+  commandIndex: 0,
   connecting: false,
-  sidebarCollapsed: false,
   width: 1024,
   firstMonth: columnOf(2026, 0),
   lastMonth: columnOf(2026, 11),

@@ -9,7 +9,6 @@ import {
   LAST_CALENDAR_YEAR,
   moveAllDayDates,
   parseDateInput,
-  parseEventBoundary,
   toDateInputValue,
 } from "@julian/domain";
 import {
@@ -35,7 +34,6 @@ import {
   PersistSelection,
   Preference,
   RevealDate,
-  SaveSidebar,
   SettleScroll,
   TourTick,
   focusRef,
@@ -44,7 +42,6 @@ import {
   CommandSearch,
   ConfirmDelete,
   DialogClose,
-  DrawerConnect,
   EventSearch,
   EventTitle,
   MainContent,
@@ -58,9 +55,11 @@ import {
   dateColumn,
   eventKey,
   eventsForDate,
+  eventsInOrder,
   initialModel,
   isPending,
   selectedEvent,
+  startDay,
   usesRows,
   yearsOnScreen,
   type Dialog,
@@ -80,8 +79,7 @@ type Services =
   | Navigate
   | OpenExternal
   | PersistSelection
-  | Preference
-  | SaveSidebar;
+  | Preference;
 export type AppCommand = Command.Command<Message | Component.Noop, Services>;
 /** What a transition returns: the next Model and the Commands it issues. */
 export type Result = { readonly model: Model; readonly commands?: ReadonlyArray<AppCommand> };
@@ -232,7 +230,8 @@ const dialogFocus: Readonly<Record<Dialog, FocusTarget>> = {
   move: MoveDate,
   delete: ConfirmDelete,
   commands: CommandSearch,
-  calendars: DrawerConnect,
+  calendars: DialogClose,
+  "go-to-date": MoveDate,
   help: DialogClose,
   settings: DialogClose,
 };
@@ -243,7 +242,7 @@ const overlay = (
   dialog: Dialog,
   target: FocusTarget | "none" = dialogFocus[dialog],
 ): Result => ({
-  model: { ...model, dialog, busy: false, dialogError: null, commandQuery: "" },
+  model: { ...model, dialog, busy: false, dialogError: null, commandQuery: "", commandIndex: 0 },
   commands: [
     ...(target === "none" ? [] : [focusRef(target, true)]),
     ...(dialog === "none" && model.details
@@ -369,11 +368,75 @@ const moveEvent = (model: Model, key: string, date: string): Result => {
   };
 };
 
+const goToDate = (model: Model, value: string): Result => {
+  const target = parseDateInput(value);
+  if (!Number.isFinite(target.getTime()) || !inCalendar(target.getFullYear()))
+    return {
+      model: {
+        ...model,
+        dialogError: `Choose a date from ${FIRST_CALENDAR_YEAR} to ${LAST_CALENDAR_YEAR}.`,
+      },
+    };
+  const closed = overlay({ ...model, details: false }, "none");
+  const moved = navigateTo(closed.model, value, false, { replace: false });
+  return { ...moved, commands: [...(closed.commands ?? []), ...(moved.commands ?? [])] };
+};
+
+/**
+ * Moves to the next or previous event. With day details open it takes one event at
+ * a time; closed, it goes to the next day an event starts on. It stops where a year
+ * has yet to load, rather than skip that year's events.
+ */
+const stepEvent = (model: Model, direction: 1 | -1): Result => {
+  const ordered = eventsInOrder(model);
+  const at = ordered.findIndex(
+    ({ event, day }) =>
+      model.details && day === model.date && eventKey(event) === model.selectedKey,
+  );
+  // An event still running from an earlier day is not among this day's starts.
+  const inside = model.details && at === -1;
+  const target =
+    at !== -1
+      ? ordered[at + direction]
+      : direction === 1
+        ? ordered.find(({ day }) => (inside ? day >= model.date : day > model.date))
+        : [...ordered].reverse().find(({ day }) => day < model.date);
+  const from = Number(model.date.slice(0, 4));
+  const to = target ? Number(target.day.slice(0, 4)) : from;
+  const known = new Set([...model.loadedYears, ...model.staleYears]);
+  const reachable = Array.from({ length: Math.abs(to - from) + 1 }, (_, index) =>
+    known.has(from + index * direction),
+  ).every(Boolean);
+  if (!target || !reachable)
+    return {
+      model: { ...model, status: `No ${direction === 1 ? "later" : "earlier"} event loaded.` },
+    };
+  return navigateTo(
+    {
+      ...model,
+      selectedKey: eventKey(target.event),
+      status: `${target.event.title}, ${target.day}`,
+    },
+    target.day,
+  );
+};
+
+/** Opens the first match from the active day on, or else the first of all. */
+const openMatch = (model: Model): Result => {
+  if (!model.query.trim()) return { model };
+  const ordered = eventsInOrder(model);
+  const target = ordered.find(({ day }) => day >= model.date) ?? ordered[0];
+  return target
+    ? navigateTo({ ...model, selectedKey: eventKey(target.event) }, target.day, true)
+    : { model };
+};
+
 const startMutation = (model: Model): Result => {
   if (model.busy) return { model };
   const event = selectedEvent(model) ?? null;
   if (model.dialog === "move")
     return event ? moveEvent(model, eventKey(event), model.moveDate) : { model };
+  if (model.dialog === "go-to-date") return goToDate(model, model.moveDate);
   if (model.dialog !== "create" && model.dialog !== "edit" && model.dialog !== "delete")
     return { model };
   const calendar = getDefaultWritableCalendar(model.calendars);
@@ -426,15 +489,6 @@ const action = (model: Model, name: string): Result => {
             true,
           )
         : { model };
-    case "sidebar":
-      return model.width < 768
-        ? overlay(model, model.dialog === "calendars" ? "none" : "calendars")
-        : {
-            model: { ...model, sidebarCollapsed: !model.sidebarCollapsed },
-            commands: [
-              SaveSidebar.make({ demo: model.page === "demo", collapsed: !model.sidebarCollapsed }),
-            ],
-          };
     case "calendars":
       return overlay(model, "calendars");
     case "close-dialog":
@@ -451,6 +505,8 @@ const action = (model: Model, name: string): Result => {
       return event?.allDay && canModify(model, event)
         ? overlay({ ...model, moveDate: event.start.slice(0, 10) }, "move")
         : { model };
+    case "go-to-date":
+      return overlay({ ...model, moveDate: model.date }, "go-to-date");
     case "delete":
       return event && canModify(model, event) ? overlay(model, "delete") : { model };
     case "submit":
@@ -510,12 +566,22 @@ const action = (model: Model, name: string): Result => {
 const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey" }>): Result => {
   const { key, code, shift, alt, mod, area } = message;
   const lower = key.toLowerCase();
-  if (area === "search") return key === "Escape" ? action(model, "clear-search") : { model };
+  if (area === "search")
+    return key === "Escape"
+      ? action(model, "clear-search")
+      : key === "Enter"
+        ? openMatch(model)
+        : { model };
   if (area === "input") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "/")
     return { ...overlay(model, "none", EventSearch), model: { ...model, dialog: "none" } };
   if (lower === "k" && (model.dialog === "none" || model.dialog === "calendars"))
     return action(model, "commands");
+  if (model.dialog === "calendars") {
+    const calendar = shift ? undefined : model.calendars[Number(digitFromKeyboardCode(code)) - 1];
+    if (calendar) return update(model, Message.ClickedCalendar({ id: calendar.id }));
+    if (lower === "c") return action(model, "close-dialog");
+  }
   if (model.dialog !== "none") return key === "Escape" ? action(model, "close-dialog") : { model };
   if (key === "Escape")
     // With nothing to close, a scrolled grid stays where it is.
@@ -523,14 +589,16 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       ? navigateTo(model, model.date, false)
       : { model, commands: [focusRef(YearApplication, true)] };
   if (key === "?") return action(model, "help");
-  if (lower === "s") return action(model, "sidebar");
+  if (lower === "s") return action(model, "settings");
+  if (lower === "c") return action(model, "calendars");
+  if (lower === "g") return action(model, "go-to-date");
   if (lower === "t") return action(model, shift ? "theme" : "today");
   if (lower === "r") return action(model, "refresh");
   if (lower === "n") return action(model, "create");
   if (lower === "e") return action(model, "edit");
   if (lower === "m") return action(model, "move");
   if (mod && key === "Backspace") return action(model, "delete");
-  if (area === "sidebar" || area === "toolbar") return { model };
+  if (area === "panel" || area === "toolbar") return { model };
   if (key === "Enter")
     return shift
       ? action(model, "open-day")
@@ -538,30 +606,30 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
         ? action(model, "open-event")
         : navigateTo(model, model.date, true);
   if (key === " ") return navigateTo(model, model.date, !model.details);
-  if (
-    model.details &&
-    ["ArrowUp", "ArrowDown", "[", "]", "ArrowLeft", "ArrowRight"].includes(key)
-  ) {
+  if (alt && (key === "ArrowUp" || key === "ArrowDown")) {
+    const back = key === "ArrowUp";
+    return shift
+      ? action(model, back ? "previous-year" : "next-year")
+      : stepEvent(model, back ? -1 : 1);
+  }
+  // Up and down choose an event in the open day; left and right turn to the day beside it.
+  if (model.details && !shift && (key === "ArrowLeft" || key === "ArrowRight"))
+    return navigateTo(
+      model,
+      toDateInputValue(addDays(parseDateInput(model.date), key === "ArrowLeft" ? -1 : 1)),
+    );
+  if (model.details && !shift && (key === "ArrowUp" || key === "ArrowDown")) {
     const events = eventsForDate(model);
     const index = events.findIndex((event) => eventKey(event) === model.selectedKey);
     const next =
-      events[
-        Math.max(
-          0,
-          Math.min(
-            events.length - 1,
-            index + (["ArrowUp", "ArrowLeft", "["].includes(key) ? -1 : 1),
-          ),
-        )
-      ];
+      events[Math.max(0, Math.min(events.length - 1, index + (key === "ArrowUp" ? -1 : 1)))];
     return next ? { model: { ...model, selectedKey: eventKey(next) } } : { model };
   }
   const cell = cellFor(model.date);
   const year = Number(model.date.slice(0, 4));
   const step = resolveArrowMoveStep({
-    key: arrowForLayout(key, alt, usesRows(model)),
+    key: arrowForLayout(key, usesRows(model)),
     shiftKey: shift,
-    altKey: alt,
   });
   if (step) {
     // Month steps run on past December into the next year, as the grid does.
@@ -573,7 +641,7 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
           month.getMonth(),
           Math.min(cell.day, daysInMonth(month.getFullYear(), month.getMonth())),
         );
-    return navigateTo(model, toDateInputValue(target), false, {
+    return navigateTo(model, toDateInputValue(target), model.details, {
       replace: target.getFullYear() === year,
     });
   }
@@ -583,7 +651,6 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
       toDateInputValue(
         new Date(year, cell.month, key === "Home" ? 1 : daysInMonth(year, cell.month)),
       ),
-      false,
     );
   if (shift && (key === "PageUp" || key === "PageDown"))
     return action(model, key === "PageUp" ? "previous-year" : "next-year");
@@ -591,7 +658,6 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
     return navigateTo(
       model,
       toDateInputValue(addDays(parseDateInput(model.date), key === "PageUp" ? -7 : 7)),
-      false,
     );
   const digit = shift ? digitFromKeyboardCode(code) : /^\d$/.test(key) ? key : null;
   if (digit !== null) {
@@ -634,24 +700,13 @@ const pressedKey = (model: Model, message: Extract<Message, { _tag: "PressedKey"
 
 export const update = (model: Model, message: Message): Result =>
   Message.match(message, {
-    Booted: ({
-      href,
-      today,
-      connected,
-      width,
-      theme,
-      sidebarCollapsed,
-      fontSize,
-      density,
-      platform,
-    }) => {
+    Booted: ({ href, today, connected, width, theme, fontSize, density, platform }) => {
       const entered = enterRoute(
         {
           ...model,
           today,
           width,
           theme,
-          sidebarCollapsed,
           fontSize,
           density,
           platform,
@@ -660,10 +715,7 @@ export const update = (model: Model, message: Message): Result =>
         connected,
       );
       return {
-        model: {
-          ...entered.model,
-          sidebarCollapsed: entered.model.page === "demo" ? false : entered.model.sidebarCollapsed,
-        },
+        model: entered.model,
         commands: [...(entered.commands ?? []), Preference.make({ key: "theme", value: theme })],
       };
     },
@@ -724,23 +776,22 @@ export const update = (model: Model, message: Message): Result =>
       };
     },
     SubmittedCommand: () => {
-      const match = commandMatches(model)[0];
+      const match = commandMatches(model)[model.commandIndex];
       return match ? update(model, Message.ClickedAction({ action: match.action })) : { model };
+    },
+    MovedCommand: ({ step }) => {
+      const count = commandMatches(model).length;
+      return count === 0
+        ? { model }
+        : { model: { ...model, commandIndex: (model.commandIndex + step + count) % count } };
     },
     ClickedAction: ({ action: name }) => {
       const base = name === "tour" ? model : { ...model, tourRunning: false };
       if (
         model.dialog === "commands" &&
-        [
-          "today",
-          "refresh",
-          "sidebar",
-          "theme",
-          "previous-year",
-          "next-year",
-          "connect",
-          "logout",
-        ].includes(name)
+        ["today", "refresh", "theme", "previous-year", "next-year", "connect", "logout"].includes(
+          name,
+        )
       ) {
         const closed = overlay(base, "none");
         const result = action(closed.model, name);
@@ -748,7 +799,13 @@ export const update = (model: Model, message: Message): Result =>
       }
       return action(base, name);
     },
-    ChangedField: ({ field, value }) => ({ model: { ...model, [field]: value } }),
+    ChangedField: ({ field, value }) => ({
+      model: {
+        ...model,
+        [field]: value,
+        ...(field === "commandQuery" ? { commandIndex: 0 } : {}),
+      },
+    }),
     SubmittedYear: () => {
       const year = parseYearParam(model.yearInput);
       return year !== null && year !== model.year
@@ -762,7 +819,7 @@ export const update = (model: Model, message: Message): Result =>
       // One that began before the months on screen opens on the first of them.
       const { year, month } = columnMonth(model.firstMonth);
       const top = toDateInputValue(new Date(year, month, 1));
-      const start = toDateInputValue(parseEventBoundary(event.start, event.allDay));
+      const start = startDay(event);
       return navigateTo({ ...model, selectedKey: key }, start < top ? top : start, true);
     },
     SelectedEvent: ({ key }) => ({ model: { ...model, selectedKey: key } }),
@@ -856,15 +913,7 @@ export const update = (model: Model, message: Message): Result =>
         : { model };
     },
     DroppedEvent: ({ key, date }) => moveEvent(model, key, date),
-    ChangedViewport: ({ width }) => {
-      const closed: Result =
-        width >= 768 && model.dialog === "calendars" ? overlay(model, "none") : { model };
-      const laidOut = relayout(closed.model, { ...closed.model, width });
-      return {
-        model: laidOut.model,
-        commands: [...(closed.commands ?? []), ...(laidOut.commands ?? [])],
-      };
-    },
+    ChangedViewport: ({ width }) => relayout(model, { ...model, width }),
     ScrolledGrid: ({ first, last }) => {
       if (model.printing || (first === model.firstMonth && last === model.lastMonth))
         return { model };
