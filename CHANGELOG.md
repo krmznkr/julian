@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/krmznkr/julian/compare/v0.14.0...v0.15.0) (2026-12-23)
+
+
+### Features
+
+* remove Google Tasks support ([#167](https://github.com/krmznkr/julian/issues/167)) ([ca6a80a](https://github.com/krmznkr/julian/commit/ca6a80a6a5cff65255e195d2583f23f34b75b0d5))
+
 ## [0.14.0](https://github.com/krmznkr/julian/compare/v0.13.0...v0.14.0) (2026-12-23)
 
 
