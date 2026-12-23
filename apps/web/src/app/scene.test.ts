@@ -178,13 +178,13 @@ describe("view", () => {
         .toHaveText("Dec")
         .expect(attr("data-month-column", "2027-8"))
         .toBeAbsent()
-        // Three spans run over March 10, so its tasks lie on top of them.
+        // Three spans run over March 10, so its one-day events lie on top of them.
         .expect(text("Renew the passport"))
         .toExist()
         .expect(attr("data-hidden-events"))
         .toBeAbsent();
-      const task = seed.events.find((item) => item.allDay && item.start === "2026-03-10");
-      const more = [1, 2, 3].map((index) => ({ ...task!, id: `extra-${index}` }));
+      const errand = seed.events.find((item) => item.allDay && item.start === "2026-03-10");
+      const more = [1, 2, 3].map((index) => ({ ...errand!, id: `extra-${index}` }));
       (yield* scene({ ...seed, events: [...seed.events, ...more] }))
         .expect(attr("data-hidden-events", "2"))
         .toHaveText("+2");

@@ -4,13 +4,7 @@
 // shaped exactly like data that came back from Google — including the rule that
 // single-day timed events are dropped. Dates are anchored to *today* so the
 // demo always looks like a live account rather than a screenshot from 2023.
-import {
-  TASKS_CALENDAR_COLOR,
-  TASKS_CALENDAR_ID,
-  normalizeEvent,
-  type CalendarEvent,
-  type CalendarSummary,
-} from "@julian/domain";
+import { normalizeEvent, type CalendarEvent, type CalendarSummary } from "@julian/domain";
 
 const PERSONAL = "demo-personal";
 const WORK = "demo-work";
@@ -52,13 +46,6 @@ const DEMO_CALENDARS: CalendarSummary[] = [
     id: BIRTHDAYS,
     summary: "Birthdays",
     backgroundColor: "#8e24aa",
-    foregroundColor: "#ffffff",
-    accessRole: "reader",
-  },
-  {
-    id: TASKS_CALENDAR_ID,
-    summary: "Tasks",
-    backgroundColor: TASKS_CALENDAR_COLOR,
     foregroundColor: "#ffffff",
     accessRole: "reader",
   },
@@ -225,16 +212,10 @@ function buildSeeds(year: number, today: Date): Seed[] {
       1,
       "Bring the keyboard-nav walkthrough.",
     ),
-    allDay(TASKS_CALENDAR_ID, "Pay the electricity bill", today),
-    allDay(
-      TASKS_CALENDAR_ID,
-      "Book the chicken for Sunday",
-      today,
-      1,
-      "Call the butcher before 6.",
-    ),
+    allDay(PERSONAL, "Pay the electricity bill", today),
+    allDay(FAMILY, "Book the chicken for Sunday", today, 1, "Call the butcher before 6."),
     allDay(FAMILY, "Léa's school play", near(1)),
-    allDay(TASKS_CALENDAR_ID, "Renew the passport", near(4)),
+    allDay(PERSONAL, "Renew the passport", near(4)),
     allDay(WORK, "Sprint 14", near(-4), 14),
     allDay(PERSONAL, "Dinner with the Alaouis", near(2)),
     overnight(TRAVEL, "Red-eye to SFO", today, 22, 40, 10, "AF 084 · seat 21A."),

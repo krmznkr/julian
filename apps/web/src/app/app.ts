@@ -494,9 +494,7 @@ const action = (model: Model, name: string): Result => {
     case "open-event":
       return event?.htmlLink
         ? { model, commands: [OpenExternal.make({ href: event.htmlLink })] }
-        : event?.calendarId === "__google_tasks__"
-          ? action(model, "open-day")
-          : { model };
+        : { model };
     case "tour":
       return model.tourRunning
         ? { model: { ...model, tourRunning: false, tour: 0 } }

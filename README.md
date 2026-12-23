@@ -3,10 +3,10 @@
 [![CI](https://github.com/krmznkr/julian/actions/workflows/ci.yml/badge.svg)](https://github.com/krmznkr/julian/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Your whole year on one screen.** Julian lays out Google Calendar events and
-Google Tasks as twelve months, one per row, so trips, sprints, and holidays read at a
-glance. It is fully keyboard-driven, works on phones, and prints the year on a
-single landscape page.
+**Your whole year on one screen.** Julian lays out Google Calendar events as
+twelve months, one per row, so trips, sprints, and holidays read at a glance.
+It is fully keyboard-driven, works on phones, and prints the year on a single
+landscape page.
 
 **[Try the live demo](https://julian.krmznkr.com/demo)**: no sign-in, sample
 data, changes stay in your browser.
@@ -21,9 +21,8 @@ The signed-in calendar and demo share one Model, update function and view.
 
 ## Features
 
-- **Year grid:** all-day and multi-day events, with Google Tasks on their due
-  dates. Wide screens show one row per month with weekends lined up. Phones
-  and print show one column per month.
+- **Year grid:** all-day and multi-day events. Wide screens show one row per
+  month with weekends lined up. Phones and print show one column per month.
 - **Endless scrolling:** scroll back or on through the years, from 1970 to 2100;
   events load as you go, and the year buttons jump from wherever you are
 - **Keyboard first:** arrows, Home/End, type a day or month number, `/` to
@@ -51,7 +50,7 @@ The signed-in calendar and demo share one Model, update function and view.
 flowchart LR
   browser["Browser<br/>apps/web + apps/marketing"]
   edge["Cloudflare Worker<br/>apps/edge"]
-  google["Google Calendar<br/>and Tasks APIs"]
+  google["Google Calendar API"]
   oauth["Google OAuth<br/>token endpoint"]
   telemetry["Sentry + PostHog<br/>production telemetry"]
 
@@ -78,7 +77,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | `apps/edge`              | Cloudflare Worker: routing, OAuth proxy, protections      |
 | `apps/e2e`               | Playwright, axe accessibility scans, Lighthouse CI        |
 | `packages/domain`        | Pure calendar logic: dates, events, year-grid layout      |
-| `packages/google`        | Effect services for Google OAuth, Calendar, and Tasks     |
+| `packages/google`        | Effect services for Google OAuth and Calendar             |
 | `packages/security`      | Security headers shared by the Worker and the build       |
 | `packages/observability` | Production browser telemetry with privacy allowlists      |
 | `packages/release`       | Version strings for each release channel                  |

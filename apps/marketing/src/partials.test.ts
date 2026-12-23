@@ -47,7 +47,7 @@ describe("marketing partials", () => {
       // Every possible line ends at a slash, and "https://" stays together.
       lines.slice(0, -1).forEach((line) => expect(line).toMatch(/[^/]\/+$/));
       expect(lines[0]).toBe("https://");
-      expect(lines.at(-1)).toMatch(/^(calendar|tasks)\.[a-z]+$/);
+      expect(lines.at(-1)).toMatch(/^calendar\.[a-z]+$/);
     });
   });
 

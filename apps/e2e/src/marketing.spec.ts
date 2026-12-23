@@ -26,10 +26,11 @@ test("local pages never load telemetry SDKs or send third-party telemetry", asyn
 
 test("the privacy page lists the requested Google scopes", async ({ page }) => {
   await page.goto("/privacy");
-  for (const scope of ["calendar.readonly", "calendar.events", "tasks.readonly"]) {
+  for (const scope of ["calendar.readonly", "calendar.events"]) {
     await expect(page.getByText(`https://www.googleapis.com/auth/${scope}`)).toBeVisible();
   }
   await expect(page.getByText("userinfo.email")).toHaveCount(0);
+  await expect(page.getByText("tasks.readonly")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Errors and traffic analytics" })).toBeVisible();
   await expect(page.getByText(/Do Not Track/)).toBeVisible();
   await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
