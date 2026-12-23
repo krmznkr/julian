@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/krmznkr/julian/compare/v0.12.0...v0.12.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** leave Chrome's keyboard shortcuts to Chrome ([#160](https://github.com/krmznkr/julian/issues/160)) ([19e2c2b](https://github.com/krmznkr/julian/commit/19e2c2baa6e745e320a7c04675eb7e0e4a4d48a1))
+
 ## [0.12.0](https://github.com/krmznkr/julian/compare/v0.11.0...v0.12.0) (2026-12-22)
 
 
