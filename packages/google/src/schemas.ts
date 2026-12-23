@@ -69,29 +69,3 @@ export const CreatedEvent = Schema.Struct({
   start: Schema.optionalKey(EventDateTime),
   end: Schema.optionalKey(EventDateTime),
 });
-
-// Google Tasks.
-export const GoogleTaskListItem = Schema.Struct({
-  id: Schema.String,
-  title: Schema.String,
-});
-export interface GoogleTaskListItem extends Schema.Schema.Type<typeof GoogleTaskListItem> {}
-
-export const GoogleTaskList = Schema.Struct({
-  items: Schema.optionalKey(Schema.Array(GoogleTaskListItem)),
-  nextPageToken: Schema.optionalKey(Schema.String),
-});
-
-export const GoogleTask = Schema.Struct({
-  id: Schema.String,
-  title: Schema.optionalKey(Schema.String),
-  notes: Schema.optionalKey(Schema.String),
-  due: Schema.optionalKey(Schema.String),
-  status: Schema.optionalKey(Schema.String),
-});
-export interface GoogleTask extends Schema.Schema.Type<typeof GoogleTask> {}
-
-export const GoogleTasksPage = Schema.Struct({
-  items: Schema.optionalKey(Schema.Array(GoogleTask)),
-  nextPageToken: Schema.optionalKey(Schema.String),
-});

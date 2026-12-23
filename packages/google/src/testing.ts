@@ -16,7 +16,6 @@ import { STORAGE_KEYS, tokenStoreLayer } from "./token-store";
 import { googleHttpLayer } from "./google-http";
 import { googleAuthLayer } from "./google-auth";
 import { googleCalendarApiLayer } from "./google-calendar-api";
-import { googleTasksLayer } from "./google-tasks";
 
 export interface RecordedRequest {
   readonly url: string;
@@ -105,7 +104,6 @@ export const layer = (options: {
 
   return Layer.mergeAll(
     googleCalendarApiLayer,
-    googleTasksLayer,
     googleAuthLayer.pipe(Layer.provide(credentials)),
   ).pipe(Layer.provide(googleHttpLayer), Layer.provideMerge(credentials));
 };

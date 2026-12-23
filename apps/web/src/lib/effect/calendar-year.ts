@@ -1,19 +1,14 @@
-// Keep usable sources and report each failed calendar or task list.
+// Keep usable sources and report each failed calendar.
 import { Effect } from "effect";
 import { resolveSelectedCalendarIds } from "@/lib/calendar-selection";
-import type { AppError, GoogleApiFailure } from "@julian/google/errors";
+import type { AppError } from "@julian/google/errors";
 import {
   startOfNextYear,
   startOfYear,
-  toDateInputValue,
-  toUtcDateOnly,
-  TASKS_CALENDAR_COLOR,
-  TASKS_CALENDAR_ID,
   type CalendarEvent,
   type CalendarSummary,
 } from "@julian/domain";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
-import { GoogleTasks, type GoogleTasksShape } from "@julian/google/google-tasks";
 import { AppConfig } from "@julian/google/config";
 
 interface YearData {
@@ -25,13 +20,6 @@ interface YearData {
 }
 
 type Failure = YearData["failures"][number];
-
-/** What every year shares: the calendars and every open task, whatever its due date. */
-export interface CalendarSources {
-  readonly calendars: ReadonlyArray<CalendarSummary>;
-  readonly tasks: ReadonlyArray<CalendarEvent>;
-  readonly failures: ReadonlyArray<Failure>;
-}
 
 interface Partial<A> {
   readonly value: A;
@@ -63,41 +51,14 @@ const optional = <A, E extends AppError, R>(
 const wasAnswered = (error: AppError) =>
   error._tag === "Google.ApiError" && error.status !== undefined;
 
-const tasksCalendar: CalendarSummary = {
-  id: TASKS_CALENDAR_ID,
-  summary: "Tasks",
-  backgroundColor: TASKS_CALENDAR_COLOR,
-  foregroundColor: "#ffffff",
-  accessRole: "reader",
-};
-
-// The calendar list is critical: without it there is nothing to render, so its
-// failure stays in the error channel. Tasks degrade to a reported failure.
-export const loadCalendarSources = Effect.gen(function* () {
-  const config = yield* AppConfig;
-  const calendarApi = yield* GoogleCalendarApi;
-  const tasksApi = yield* GoogleTasks;
-  const calendars = yield* calendarApi.listCalendars;
-  const tasks = yield* optional(
-    "tasks",
-    { events: [] as ReadonlyArray<CalendarEvent>, failures: [] as YearData["failures"] },
-    loadTaskEvents(tasksApi, config.apiConcurrency),
-  );
-  return {
-    calendars,
-    tasks: tasks.value.events,
-    failures: [...(tasks.failure ? [tasks.failure] : []), ...tasks.value.failures],
-  } satisfies CalendarSources;
-}).pipe(Effect.withSpan("CalendarYear.loadSources"));
-
-// Loads the events of one calendar year from every calendar in `sources`.
+// Loads the events of one calendar year from every given calendar. The caller
+// lists the calendars once and shares them between years.
 export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
   year: number,
-  sources: CalendarSources,
+  calendars: ReadonlyArray<CalendarSummary>,
 ) {
   const config = yield* AppConfig;
   const calendarApi = yield* GoogleCalendarApi;
-  const { calendars } = sources;
   const startDate = startOfYear(year);
   const endDate = startOfNextYear(year);
 
@@ -129,69 +90,16 @@ export const loadCalendarYear = Effect.fn("CalendarYear.load")(function* (
   if (unanswered && perCalendar.every(({ error }) => error && !wasAnswered(error)))
     return yield* unanswered;
 
-  const first = toDateInputValue(startDate);
-  const last = toDateInputValue(endDate);
-  const tasks = sources.tasks.filter((event) => event.start >= first && event.start < last);
-  const allCalendars = [...calendars, tasksCalendar];
-  const failures = [
-    ...perCalendar.flatMap((result) => (result.failure ? [result.failure] : [])),
-    ...sources.failures,
-  ];
+  const failures = perCalendar.flatMap((result) => (result.failure ? [result.failure] : []));
 
   const selectedCalendarIds = yield* resolveSelectedCalendarIds(
-    allCalendars.map((calendar) => calendar.id),
+    calendars.map((calendar) => calendar.id),
   );
 
   return {
-    calendars: allCalendars,
+    calendars,
     selectedCalendarIds,
-    events: [...perCalendar.flatMap((result) => result.value), ...tasks],
+    events: perCalendar.flatMap((result) => result.value),
     failures,
   } satisfies YearData;
-});
-
-const loadTaskEvents = Effect.fnUntraced(function* (
-  tasksApi: GoogleTasksShape,
-  concurrency: number,
-): Effect.fn.Return<Pick<YearData, "events" | "failures">, GoogleApiFailure> {
-  const lists = yield* tasksApi.listTaskLists;
-
-  const perList = yield* Effect.forEach(
-    lists,
-    (list) => optional(`task-list:${list.id}`, [], tasksApi.listTasks(list.id)),
-    { concurrency },
-  );
-
-  const events = perList
-    .flatMap((result) => result.value)
-    .flatMap((task): ReadonlyArray<CalendarEvent> => {
-      if (task.due === undefined || task.status === "completed") return [];
-
-      const due = new Date(task.due);
-      if (Number.isNaN(due.getTime())) return [];
-      const start = toUtcDateOnly(due);
-      const end = toUtcDateOnly(
-        new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate() + 1)),
-      );
-
-      return [
-        {
-          id: `task:${task.id}`,
-          title: task.title === undefined || task.title === "" ? "(No title)" : task.title,
-          description: task.notes ?? null,
-          start,
-          end,
-          allDay: true,
-          isTimed: false,
-          calendarId: TASKS_CALENDAR_ID,
-          calendarColor: TASKS_CALENDAR_COLOR,
-          calendarSummary: "Tasks",
-          htmlLink: null,
-        },
-      ];
-    });
-  return {
-    events,
-    failures: perList.flatMap((result) => (result.failure === undefined ? [] : [result.failure])),
-  };
 });

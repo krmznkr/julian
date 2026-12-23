@@ -1,7 +1,7 @@
 # Julian
 
 Julian shows a Google Calendar year on one screen: twelve month rows (columns on
-phones and in print), events laid out in lanes, Google Tasks on their due dates.
+phones and in print), events laid out in lanes.
 Scrolling runs on into earlier and later years. It is keyboard-first, works
 on phones, and prints the year on one landscape page.
 
@@ -36,7 +36,7 @@ These are defaults, not laws. The maintainer's instructions in a task win.
 | `apps/edge`              | Cloudflare Worker: assets, OAuth proxy, rate limits, headers   |
 | `apps/e2e`               | Playwright, axe and Lighthouse against the production build    |
 | `packages/domain`        | Pure date and lane-layout logic. No React, no I/O              |
-| `packages/google`        | Effect services for Google OAuth, Calendar and Tasks           |
+| `packages/google`        | Effect services for Google OAuth and Calendar                  |
 | `packages/security`      | CSP and hardening headers, shared by the Worker and the build  |
 | `packages/observability` | Sentry and PostHog wrappers with payload allowlists            |
 | `packages/release`       | Version, channel and commit metadata for each build            |

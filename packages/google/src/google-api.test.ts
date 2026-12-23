@@ -13,7 +13,6 @@ import { KeyValueStore } from "./key-value-store";
 import { NavigationCall } from "./navigation";
 import { GoogleAuth } from "./google-auth";
 import { GoogleCalendarApi } from "./google-calendar-api";
-import { GoogleTasks } from "./google-tasks";
 
 const validToken = TestEnv.validTokenStorage();
 const expiredWithRefresh = TestEnv.expiredTokenStorage();
@@ -340,6 +339,22 @@ describe("GoogleAuth", () => {
       expect(yield* Ref.get(navigations)).toHaveLength(0);
     }),
   );
+
+  it.effect("reports a failed code exchange without signing in", () =>
+    Effect.gen(function* () {
+      const env = yield* withEnv({
+        storage: { [STORAGE_KEYS.codeVerifier]: "verifier" },
+        responses: [TestEnv.jsonResponse({ error: "invalid_grant" }, 400)],
+      });
+
+      yield* Effect.gen(function* () {
+        const auth = yield* GoogleAuth;
+        const error = yield* Effect.flip(auth.handleCallback("used-code"));
+        expect(error.message).toBe("Failed to exchange authorization code for token");
+        expect(yield* auth.isAuthenticated).toBe(false);
+      }).pipe(Effect.provide(env.layer));
+    }),
+  );
 });
 
 describe("outgoing request headers", () => {
@@ -441,7 +456,7 @@ describe("TokenStore single-flight refresh", () => {
       // Ten concurrent authorized calls, all finding the token expired.
       yield* Effect.forEach(
         Array.from({ length: 10 }, (_, i) => i),
-        () => Effect.flatMap(GoogleTasks, (tasks) => tasks.listTaskLists),
+        () => Effect.flatMap(GoogleCalendarApi, (api) => api.listCalendars),
         { concurrency: "unbounded" },
       ).pipe(
         Effect.provide(env.layer),
@@ -457,38 +472,7 @@ describe("TokenStore single-flight refresh", () => {
   );
 });
 
-describe("GoogleTasks.listTasks", () => {
-  it.effect("follows nextPageToken instead of stopping at the first page", () =>
-    Effect.gen(function* () {
-      let call = 0;
-      const env = yield* withEnv({
-        storage: validToken,
-        responses: [
-          () => {
-            call += 1;
-            return call === 1
-              ? TestEnv.jsonResponse({
-                  items: [{ id: "t1", title: "One" }],
-                  nextPageToken: "next",
-                })
-              : TestEnv.jsonResponse({ items: [{ id: "t2", title: "Two" }] });
-          },
-        ],
-      });
-
-      const tasks = yield* Effect.flatMap(GoogleTasks, (service) =>
-        service.listTasks("list-1"),
-      ).pipe(Effect.provide(env.layer));
-
-      expect(tasks.map((task) => task.id)).toEqual(["t1", "t2"]);
-
-      const urls = (yield* Ref.get(env.fetch.requests)).map((request) => request.url);
-      expect(new URL(urls[1]!).searchParams.get("pageToken")).toBe("next");
-    }),
-  );
-});
-
-describe("calendar and task-list discovery", () => {
+describe("calendar discovery", () => {
   it.effect("loads all calendar pages", () =>
     Effect.gen(function* () {
       const env = yield* withEnv({
@@ -505,24 +489,6 @@ describe("calendar and task-list discovery", () => {
         Effect.provide(env.layer),
       );
       expect(calendars.map((calendar) => calendar.id)).toEqual(["c1", "c2"]);
-      const requests = yield* Ref.get(env.fetch.requests);
-      expect(new URL(requests[1]!.url).searchParams.get("pageToken")).toBe("next page");
-    }),
-  );
-
-  it.effect("loads all task-list pages", () =>
-    Effect.gen(function* () {
-      const env = yield* withEnv({
-        storage: validToken,
-        responses: [
-          TestEnv.jsonResponse({ items: [{ id: "l1", title: "One" }], nextPageToken: "next page" }),
-          TestEnv.jsonResponse({ items: [{ id: "l2", title: "Two" }] }),
-        ],
-      });
-      const lists = yield* Effect.flatMap(GoogleTasks, (api) => api.listTaskLists).pipe(
-        Effect.provide(env.layer),
-      );
-      expect(lists.map((list) => list.id)).toEqual(["l1", "l2"]);
       const requests = yield* Ref.get(env.fetch.requests);
       expect(new URL(requests[1]!.url).searchParams.get("pageToken")).toBe("next page");
     }),

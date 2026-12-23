@@ -1,6 +1,6 @@
 // The Google service graph of the browser app.
 //
-// The app's side-effecting layer (Google Calendar/Tasks I/O, storage and
+// The app's side-effecting layer (Google Calendar I/O, storage and
 // navigation) is written as Effect services. `browserPortsLayer` captures them,
 // so they are built once, when the component mounts, and released with it.
 //
@@ -17,7 +17,6 @@ import { tokenStoreLayer } from "@julian/google/token-store";
 import { googleHttpLayer } from "@julian/google/google-http";
 import { googleAuthLayer } from "@julian/google/google-auth";
 import { googleCalendarApiLayer } from "@julian/google/google-calendar-api";
-import { googleTasksLayer } from "@julian/google/google-tasks";
 import { withPreviewSignIn } from "@/lib/preview-sign-in";
 
 const appConfigLayer = Layer.effect(
@@ -41,7 +40,6 @@ const CredentialsLayer = tokenStoreLayer.pipe(
 // The authorized HTTP boundary, and the API services built on it.
 const ApiLayer = Layer.mergeAll(
   googleCalendarApiLayer,
-  googleTasksLayer,
   googleAuthLayer.pipe(Layer.provide(CredentialsLayer)),
 ).pipe(Layer.provide(googleHttpLayer), Layer.provide(CredentialsLayer));
 

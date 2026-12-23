@@ -1,7 +1,7 @@
 # Development
 
 Julian is a Vite browser app built with Effect UI, served in production by a Cloudflare Worker.
-The browser owns the UI and calls Google Calendar/Tasks directly; the Worker
+The browser owns the UI and calls Google Calendar directly; the Worker
 serves assets, applies request protections, and proxies only OAuth token
 exchange and refresh.
 
@@ -21,7 +21,7 @@ A Bun workspace orchestrated by Turborepo:
 | `apps/edge`              | `@julian/edge`          | Cloudflare Worker: assets, OAuth proxy, protections     |
 | `apps/e2e`               | `@julian/e2e`           | Playwright, axe, and Lighthouse checks on the web build |
 | `packages/domain`        | `@julian/domain`        | Pure calendar logic: dates, events, year-grid layout    |
-| `packages/google`        | `@julian/google`        | Effect services for Google OAuth, Calendar, and Tasks   |
+| `packages/google`        | `@julian/google`        | Effect services for Google OAuth and Calendar           |
 | `packages/security`      | `@julian/security`      | Security headers and the session-hint cookie            |
 | `packages/observability` | `@julian/observability` | Shared browser telemetry and privacy boundaries         |
 | `packages/release`       | `@julian/release`       | Version and channel metadata for each build             |
@@ -196,9 +196,9 @@ verification is enabled on the public account.
 
 ## Data and state
 
-After OAuth, the browser loads calendars and year events from Google Calendar
-and due tasks from Google Tasks. OAuth tokens, hidden-calendar selection,
-sidebar state, and theme preferences are stored in browser local storage.
+After OAuth, the browser loads calendars and year events from Google Calendar.
+OAuth tokens, hidden-calendar selection, sidebar state, and theme preferences
+are stored in browser local storage.
 There is no Julian database.
 
 ## Observability

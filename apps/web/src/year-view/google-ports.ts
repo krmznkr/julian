@@ -4,6 +4,7 @@
 // requirements that the year view can fork and interrupt. The app passes the
 // services its browser ports captured; tests pass a layer over a stubbed fetch.
 import { Effect, Ref } from "effect";
+import type { CalendarSummary } from "@julian/domain";
 import { GoogleAuth } from "@julian/google/google-auth";
 import { GoogleCalendarApi } from "@julian/google/google-calendar-api";
 import type {
@@ -12,11 +13,7 @@ import type {
   YearViewLoadResult,
 } from "@/year-view/year-view-ports";
 import { saveSelectedCalendarIds } from "@/lib/calendar-selection";
-import {
-  loadCalendarSources,
-  loadCalendarYear,
-  type CalendarSources,
-} from "@/lib/effect/calendar-year";
+import { loadCalendarYear } from "@/lib/effect/calendar-year";
 import type { AppServices } from "@/lib/effect/runtime";
 import { markSessionHint } from "@/lib/session";
 
@@ -30,9 +27,9 @@ const EMPTY_YEAR: YearViewLoadResult = {
 };
 
 export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
-  // Scrolling loads one year after another. They share the calendar list and the
-  // tasks, which are not per year, until a fresh load reads them again.
-  const known = Ref.makeUnsafe<CalendarSources | null>(null);
+  // Scrolling loads one year after another. They share the calendar list,
+  // which is not per year, until a fresh load reads it again.
+  const known = Ref.makeUnsafe<ReadonlyArray<CalendarSummary> | null>(null);
   return {
     // No dummy data: until Google Calendar is connected the view is empty and
     // the sidebar just offers the Connect button.
@@ -43,9 +40,9 @@ export function makeGoogleDataSource(provide: Provide): YearViewDataSource {
           if (!(yield* auth.isAuthenticated)) return EMPTY_YEAR;
           yield* Effect.sync(markSessionHint);
           const reused = fresh ? null : yield* Ref.get(known);
-          const sources = reused ?? (yield* loadCalendarSources);
-          yield* Ref.set(known, sources);
-          return yield* loadCalendarYear(year, sources);
+          const calendars = reused ?? (yield* (yield* GoogleCalendarApi).listCalendars);
+          yield* Ref.set(known, calendars);
+          return yield* loadCalendarYear(year, calendars);
         }),
       ),
     persistSelection: (available, selected) =>

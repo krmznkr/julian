@@ -33,7 +33,6 @@ describe("Google year-view ports", () => {
         responses: [
           TestEnv.jsonResponse({ items: [{ id: "cal", summary: "Personal" }] }),
           TestEnv.jsonResponse({ items: [] }),
-          TestEnv.jsonResponse({ items: [] }),
         ],
       });
       const year = yield* ports(env).dataSource.load(2026, true);
@@ -44,7 +43,7 @@ describe("Google year-view ports", () => {
     }),
   );
 
-  it.effect("reads the calendar and task lists once for all the years scrolled to", () =>
+  it.effect("reads the calendar list once for all the years scrolled to", () =>
     Effect.gen(function* () {
       const env = yield* TestEnv.makeTestEnv({
         storage: TestEnv.validTokenStorage(),
@@ -58,9 +57,9 @@ describe("Google year-view ports", () => {
         requests.map((request) => new URL(request.url).pathname.split("/").at(-1)),
       );
       yield* dataSource.load(2026, true);
-      expect(yield* paths).toEqual(["calendarList", "lists", "events"]);
+      expect(yield* paths).toEqual(["calendarList", "events"]);
       yield* dataSource.load(2027, false);
-      expect(yield* paths).toEqual(["calendarList", "lists", "events", "events"]);
+      expect(yield* paths).toEqual(["calendarList", "events", "events"]);
       yield* dataSource.load(2026, true);
       expect((yield* paths).filter((path) => path === "calendarList")).toHaveLength(2);
     }),

@@ -1,7 +1,7 @@
 # Architecture
 
 Julian is a browser-rendered Effect UI application served by a Cloudflare Worker.
-The browser talks directly to Google Calendar and Google Tasks after
+The browser talks directly to Google Calendar after
 authentication; the Worker is deliberately small and exists to protect the
 static site and keep the confidential OAuth client secret out of the bundle.
 
@@ -20,7 +20,6 @@ flowchart LR
 
   googleAuth["Google OAuth"]
   calendar["Google Calendar API"]
-  tasks["Google Tasks API"]
   sentry["Sentry<br/>production browser errors + 5% traces"]
   posthog["PostHog EU<br/>production page views + leaves"]
 
@@ -31,7 +30,6 @@ flowchart LR
   worker -->|"token exchange / refresh<br/>with server-held secret"| googleAuth
   user -->|"authorization navigation"| googleAuth
   user -->|"Bearer token"| calendar
-  user -->|"Bearer token"| tasks
   user -->|"minimized errors + timing"| sentry
   user -->|"static page categories, temporary ID"| posthog
 
@@ -40,7 +38,7 @@ flowchart LR
   classDef external fill:#fef3c7,stroke:#d97706,color:#78350f
   class user client
   class worker,assets,siteLimit,oauthLimit edgeNode
-  class googleAuth,calendar,tasks,sentry,posthog external
+  class googleAuth,calendar,sentry,posthog external
 ```
 
 There is no application database, server session, queue, KV namespace, or
@@ -138,27 +136,21 @@ flowchart LR
   auth["Valid access token"]
   calendars["List calendars"]
   events["Fetch each calendar's year,<br/>then the years around it"]
-  taskLists["List task lists"]
-  tasks["Fetch incomplete tasks<br/>for each list in parallel"]
   map["Map Google payloads to<br/>CalendarSummary + CalendarEvent"]
-  synthetic["Combine tasks into a<br/>read-only synthetic Tasks calendar"]
   selection["Apply persisted hidden-calendar selection"]
   segment["Group events by year,<br/>split across months, assign lanes"]
   render["Virtualized grid, 1970 to 2100"]
 
   auth --> calendars --> events --> map
-  auth --> taskLists --> tasks --> synthetic --> map
   map --> selection --> segment --> render
 ```
 
-Calendar/event fetch failures are isolated per calendar, and task-list failures
-are isolated per list. A partial year can therefore render even when one Google
-resource fails. Each isolated failure is recorded in the load result's
+Event fetch failures are isolated per calendar. A partial year can therefore
+render even when one calendar fails. Each isolated failure is recorded in the load result's
 `failures`, carried through the data port into view state, and reported by the
 top bar's failure badge — so a partially loaded year is visibly partial rather than
 looking like an empty one. Creating, renaming, and deleting events call the
-Calendar API directly, then update the immutable Model. Google Tasks
-are read-only in Julian.
+Calendar API directly, then update the immutable Model.
 
 Moving an all-day event is optimistic: `update` in `app/app.ts` moves it
 at once, the `MoveEvent` Command PATCHes its dates through
@@ -279,7 +271,7 @@ edge and the active day's month are mounted.
 - **Loading.** Events load by calendar year, one year at a time: those on screen,
   then one ahead on each side (`loadMissing` in `app/app.ts`). A load that
   scrolling asks for waits 150 ms, so years a fast scroll only passes are never
-  requested. The calendar and task lists are read once per refresh and shared by
+  requested. The calendar list is read once per refresh and shared by
   every year. A failed year on screen shows an error and stays off until the next
   refresh; one loading ahead fails quietly.
 - **Refreshing.** A refresh reloads the years on screen and their neighbors. Other
@@ -381,8 +373,7 @@ and private source-map upload. GitHub Actions and the smoke tests in
 | No stored Google token    | Sign-in screen with a demo link       | Start OAuth                              |
 | Expired access token      | Automatic refresh through Worker                | Reconnect if refresh fails               |
 | Revoked token (401)       | Load or write reports a not-authenticated error | Reconnect                                |
-| One calendar fetch fails  | Other calendars and tasks still render          | Retry/reload calendars                   |
-| One task list fails       | Other task lists still render                   | Retry/reload                             |
+| One calendar fetch fails  | Other calendars still render                    | Retry/reload calendars                   |
 | OAuth proxy misconfigured | Callback or refresh reports failure             | Restore Worker secret/config             |
 | Mutation fails            | Existing state remains and an error is surfaced | Retry after checking access role/network |
 | Move fails                | Event returns to its old day; alert explains    | Retry after checking access role/network |

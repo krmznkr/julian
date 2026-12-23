@@ -1,7 +1,7 @@
 // Persists which calendars the user has hidden (deselected) rather than which
-// are selected. Storing the hidden set means any newly discovered calendar —
-// e.g. the Tasks calendar — shows by default unless the user explicitly hides
-// it, while still remembering every deselection across refreshes.
+// are selected. Storing the hidden set means any newly discovered calendar
+// shows by default unless the user explicitly hides it, while still
+// remembering every deselection across refreshes.
 import { Effect, Option, Predicate, Schema } from "effect";
 import { KeyValueStore } from "@julian/google/key-value-store";
 

@@ -142,7 +142,7 @@ export function navigateYearDate(value: string, key: string): string {
   return toDateInputValue(clampDate(target, startOfYear(year), new Date(year, 11, 31)));
 }
 
-// UTC date serialization for API payloads and Google Tasks due dates.
+// UTC date serialization for API payloads.
 // Displayed all-day dates use parseEventBoundary instead.
 export function toUtcDateOnly(date: Date): string {
   const year = date.getUTCFullYear();

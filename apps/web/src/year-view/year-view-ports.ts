@@ -25,7 +25,7 @@ export type YearViewLoadResult = {
   readonly selectedCalendarIds: ReadonlyArray<string>;
   readonly events: ReadonlyArray<CalendarEvent>;
   /**
-   * Calendars or task lists that could not be loaded while the rest succeeded.
+   * Calendars that could not be loaded while the rest succeeded.
    * Empty means the year is complete — which is what lets the sidebar say "we
    * could not load these" instead of implying you have no events.
    */
@@ -41,8 +41,8 @@ export type YearViewLoadResult = {
 export type YearViewDataSource = {
   /**
    * Loads the events of one calendar year. Scrolling asks for the years around
-   * it one by one. `fresh` also reads the calendar and task lists again; other
-   * loads may reuse them.
+   * it one by one. `fresh` also reads the calendar list again; other loads
+   * may reuse it.
    */
   readonly load: (
     year: number,
