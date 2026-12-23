@@ -114,12 +114,19 @@ Say which checks you ran and which you left to CI.
   Commands (`commands.ts`), browser events as Subscriptions
   (`subscriptions.ts`) and per-element DOM work as Mounts (`dialogs.ts`).
   Focus and scroll Commands start from element refs (`refs.ts`). The
-  Effect UI guides ship in `node_modules/effect/ai-docs/src/90_ui`. The module
-  map is in `docs/architecture.md`, under "Frontend composition".
+  Effect guides ship with the package: start at
+  `apps/web/node_modules/effect/AGENTS.md`, which links the Effect UI guides in
+  `ai-docs/src/90_ui`. The module map is in `docs/architecture.md`, under
+  "Frontend composition".
 - **Effect for I/O and concurrency.** Services are `Context.Service`s with live
   and test layers; failures are tagged errors. Commands run as scoped fibers.
   `LoadYear` runs in `switch` mode: a newer load interrupts the one in
   flight, and load IDs still reject stale completions.
+- **Effect rules fail the typecheck.** `effect-tsgo tsc` checks types and the
+  Effect rules in one pass, suggestions included. The rules, and the unstable
+  Effect modules the app may import, are set in
+  `packages/config/tsconfig.base.json`. Inside an Effect, read the time from
+  `Clock` or `DateTime`, parse JSON with `Schema`, and never call `runSync`.
 - **Functional core.** oxlint enforces `functional/no-let`,
   `no-loop-statements`, `no-classes` and `immutable-data` in source files.
   Classes are allowed only where Effect requires them (tagged errors and

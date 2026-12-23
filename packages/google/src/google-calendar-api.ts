@@ -101,6 +101,9 @@ const parseIsoDate = (
   return { year, month, day };
 };
 
+const dayAfter = (date: string): string =>
+  toUtcDateOnly(new Date(new Date(`${date}T00:00:00Z`).getTime() + 86_400_000));
+
 export const googleCalendarApiLayer: Layer.Layer<GoogleCalendarApi, never, GoogleHttp> =
   Layer.effect(
     GoogleCalendarApi,
@@ -177,9 +180,7 @@ export const googleCalendarApiLayer: Layer.Layer<GoogleCalendarApi, never, Googl
             cause: undefined,
           });
         }
-        const endDate = toUtcDateOnly(
-          new Date(new Date(`${input.date}T00:00:00Z`).getTime() + 86_400_000),
-        );
+        const endDate = dayAfter(input.date);
 
         const request = HttpClientRequest.post(
           `${CALENDAR_BASE}/calendars/${encodeURIComponent(calendar.id)}/events`,

@@ -47,12 +47,20 @@ caches results that did not change.
 
 Run one package's script with a filter, e.g. `bun run --cwd apps/web preview`.
 
+The packages that use Effect typecheck with `effect-tsgo tsc` from
+[`@effect/tsgo`](https://github.com/Effect-TS/tsgo), the TypeScript 7 compiler
+with the Effect rules built in. It brings its own compiler. The `typescript`
+6 dependency stays for the other packages and for `eslint-plugin-functional`,
+which does not load on TypeScript 7. Rules are configured in
+`packages/config/tsconfig.base.json`; keep `effect`, `@effect/vitest` and
+`@effect/platform-node` on one version.
+
 ## Effect UI frontend
 
 The main entry point (`src/app/entry.ts`) mounts one Effect UI component,
 `Julian` in `src/app/component.ts`, with `BrowserHost.mount`. Effect UI ships
 in the `effect` package as `effect/ui`, `effect/ui/html` and their testing
-modules; its guides are in `node_modules/effect/ai-docs/src/90_ui`. `/demo` and
+modules; its guides are in `apps/web/node_modules/effect/ai-docs/src/90_ui`. `/demo` and
 signed-in `/{year}` routes use the same Schema model, Messages, transitions and
 view. The former `/foldkit.html` experiment redirects into `/demo`.
 

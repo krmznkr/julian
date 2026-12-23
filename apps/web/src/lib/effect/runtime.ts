@@ -1,14 +1,14 @@
-// Shared Effect runtime for the browser app.
+// The Google service graph of the browser app.
 //
-// The app's side-effecting layer (Google Calendar I/O, storage,
-// navigation, background tasks) is written as `Effect` values. Effect UI Commands cross the boundary through `provideApp`, which executes
-// each Effect with the same long-lived service graph.
+// The app's side-effecting layer (Google Calendar I/O, storage and
+// navigation) is written as Effect services. `browserPortsLayer` captures them,
+// so they are built once, when the component mounts, and released with it.
 //
 // The layer graph is flat and topologically ordered: infrastructure at the
 // bottom, then credentials, then the authorized HTTP boundary, then the API
 // services. Dependencies that consumers should not see (the raw `HttpClient`)
 // are hidden with `Layer.provide`; nothing is wired with a blanket `mergeAll`.
-import { Effect, Layer, ManagedRuntime } from "effect";
+import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { AppConfig, appConfigLayer as baseConfigLayer } from "@julian/google/config";
 import { keyValueStoreLayer } from "@julian/google/key-value-store";
@@ -49,18 +49,8 @@ const ApiLayer = Layer.mergeAll(
 // exposed because consumer effects resolve them directly: `AppConfig` and
 // `KeyValueStore` for the year aggregation and stored preferences, `Navigation`
 // for `openExternal`.
-const AppLayer = ApiLayer.pipe(
+export const appLayer = ApiLayer.pipe(
   Layer.provideMerge(Layer.mergeAll(appConfigLayer, keyValueStoreLayer, navigationLayer)),
 );
 
-export type AppServices = Layer.Success<typeof AppLayer>;
-
-// A single long-lived runtime. `ManagedRuntime` memoizes layer construction so
-// services (the HTTP client, the token store) are built once.
-const appRuntime = ManagedRuntime.make(AppLayer);
-
-// Resolve the app services from the runtime and provide them, leaving an
-// Effect with no requirements. Ports hand these to Effect UI Commands. The Effect UI runtime owns their
-// fibers and cancellation; the service layer is still built once.
-export const provideApp = <A, E>(effect: Effect.Effect<A, E, AppServices>): Effect.Effect<A, E> =>
-  Effect.flatMap(appRuntime.contextEffect, (context) => Effect.provideContext(effect, context));
+export type AppServices = Layer.Success<typeof appLayer>;

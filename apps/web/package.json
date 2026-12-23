@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && effect-language-service diagnostics --project tsconfig.json --strict --severity error,warning --format text",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject dist && sentry-cli sourcemaps upload --org krmznkr --project julian --url-prefix '~/' dist"
@@ -20,12 +20,12 @@
     "@julian/observability": "workspace:*",
     "@julian/security": "workspace:*",
     "clsx": "2.1.1",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "lucide": "1.94.0",
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
-    "@effect/vitest": "4.2.1",
+    "@effect/vitest": "4.2.2",
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@julian/config": "workspace:*",
     "@julian/marketing": "workspace:*",
