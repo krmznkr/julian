@@ -1,18 +1,16 @@
 # Releasing
 
-Julian ships from one product version through three channels. Everything here is
+Julian ships from one product version through two channels. Everything here is
 automated by GitHub Actions; the only manual step is merging the release PR.
 
 ```mermaid
 flowchart LR
   pr["Pull request<br/>Conventional Commit title"]
-  preview["Preview<br/>Worker version, pr-N alias"]
   main["main"]
   nightly["Nightly 03:00 UTC<br/>julian-nightly.krmznkr.com"]
   rp["release-please PR<br/>version + CHANGELOG"]
   stable["Stable vX.Y.Z<br/>10% → smoke → 100%"]
 
-  pr --> preview
   pr -- squash merge --> main
   main --> nightly
   main --> rp -- merge --> stable
@@ -46,11 +44,10 @@ channel from the root version (`next-minor` = minor + 1, patch 0):
 | --------- | ------------------------------------- | -------------------------------- |
 | `stable`  | `<version>`                           | `1.4.0`                          |
 | `nightly` | `<next-minor>-nightly.YYYYMMDD+<sha>` | `1.5.0-nightly.20261015+0123456` |
-| `preview` | `<next-minor>-pr.<N>+<sha>`           | `1.5.0-pr.42+0123456`            |
 | `dev`     | `<version>-dev+<sha>`                 | `1.4.0-dev+0123456`              |
 
-Inputs are the env vars `APP_CHANNEL`, `APP_PR_NUMBER` and optionally
-`APP_COMMIT`; anything missing means a local `dev` build. Print the values with
+Inputs are the env vars `APP_CHANNEL` and optionally `APP_COMMIT`;
+anything missing means a local `dev` build. Print the values with
 `bun packages/release/src/cli.ts`.
 
 - **Web:** Vite `define` injects `__APP_VERSION__`, `__APP_CHANNEL__` and
@@ -70,14 +67,13 @@ against account `93527c9983d1c08638cb9c1de99f0450` with two tokens:
 | Secret                      | Scope                                  | Used by                                              |
 | --------------------------- | -------------------------------------- | ---------------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN`      | full deploy token (see infrastructure) | jobs in the `production` and `nightly` environments  |
-| `CLOUDFLARE_PREVIEW_TOKEN`  | least privilege, no zone or DNS edit   | `preview.yml`, the `infra.yml` plan                  |
+| `CLOUDFLARE_PREVIEW_TOKEN`  | least privilege, no zone or DNS edit   | the `infra.yml` plan                                 |
 
 Jobs without their token skip with a notice instead of failing. The owner
 should store `CLOUDFLARE_API_TOKEN` as an **environment** secret on
 `production` and `nightly` (and delete the repository-level copy), and create
-`CLOUDFLARE_PREVIEW_TOKEN` as a repository secret with only Workers Scripts
-Edit and Account Settings Read on account `93527…`, plus Zone Read and Bot
-Management Read if the Alchemy plan should run.
+`CLOUDFLARE_PREVIEW_TOKEN`, used only to plan infrastructure changes on PRs, as a
+repository secret with the scopes in [`infrastructure.md`](infrastructure.md#one-time-owner-steps).
 
 CI also boots the Worker with `wrangler dev` against the fresh build
 (`scripts/smoke-edge.sh`) and checks `/version.json` and `/` for a 200 with the
@@ -86,35 +82,6 @@ It also checks that `/demo` and deep demo links such as
 `/demo/2026?month=10&day=27&details=false` carry the demo title and `og:url`
 `/demo`, that `/2026` keeps the generic shell, and that a missing
 `/demo/nope.js` script is a 404.
-
-### Preview (every PR)
-
-`.github/workflows/preview.yml` runs `wrangler versions upload --preview-alias
-pr-<N>`: a new version of the production Worker that receives no traffic, reachable
-at its preview URL. The workflow comments that URL, and a link to its `/demo`, on
-the PR and updates the comment on later pushes.
-
-`preview_urls: true` in `wrangler.jsonc` is applied only by `wrangler deploy`,
-which the stable Worker never runs (it ships with `versions upload` and
-`versions deploy`). So before uploading, the workflow reads the Worker's
-`workers.dev` settings through the API and turns Version URLs on if they are
-off, leaving the `workers.dev` route itself as it is. If that call fails (for
-example the token lacks Workers Scripts Edit), wrangler prints no URL and the
-comment gives only the version ID. Fork PRs and runs without
-`CLOUDFLARE_PREVIEW_TOKEN` skip.
-
-When the PR closes, the `retire` job uploads a build of `main` under the same
-`pr-<N>` alias with `APP_CHANNEL=closed`. That Worker answers `410 Gone` to
-everything, so the PR's code no longer runs with production's secrets, and the
-PR comment says the preview closed. To retire the preview of a PR that closed
-earlier, run **Preview** from the Actions tab with its number; it refuses an
-open PR.
-
-Google sign-in works on previews through production's callback; see
-"Sign-in on PR previews" in [`security.md`](security.md). It needs the relay
-in the production Worker, so it starts working once a stable release with
-`packages/security/src/preview-origin.ts` is fully rolled out (during a canary,
-most callbacks still reach the old version).
 
 ### Nightly (03:00 UTC)
 

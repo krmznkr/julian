@@ -4,7 +4,7 @@
   "name": "julian",
   "compatibility_date": "2026-07-04",
   "workers_dev": false,
-  "preview_urls": true,
+  "preview_urls": false,
   "main": "src/index.ts",
   "assets": {
     "directory": "../web/dist",

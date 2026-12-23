@@ -17,7 +17,6 @@ describe("siteOrigin", () => {
   it("points nightly builds at the nightly host and everything else at stable", () => {
     expect(siteOrigin("nightly")).toBe("https://julian-nightly.krmznkr.com");
     expect(siteOrigin("stable")).toBe("https://julian.krmznkr.com");
-    expect(siteOrigin("preview")).toBe("https://julian.krmznkr.com");
     expect(siteOrigin("dev")).toBe("https://julian.krmznkr.com");
   });
 });

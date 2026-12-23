@@ -20,11 +20,6 @@ for `julian.krmznkr.com`. Design details live in [`security.md`](security.md).
       on attempt 1, 100% promotion at 02:37:07Z, no rollback. The
       repository-level copy was then deleted, and `gh secret list` no longer
       shows it. The `production` and `nightly` environment tokens stay.
-- [ ] **Verify a non-Dependabot PR preview URL.** The upload half is proven:
-      Preview uploaded with `CLOUDFLARE_PREVIEW_TOKEN` for #53 and #56, and
-      most recently for #54 as version `152b5f69-43d9-4e05-8b83-2d1349ed9d7b`.
-      No preview URL was reported or opened yet. Still to do: confirm a preview
-      URL loads. Dependabot cannot read this secret.
 - [ ] **Confirm Sentry ingestion for the current release.** For `v0.3.0`
       (`ce6890d`), no event or trace had been seen in Sentry as of 2026-10-20
       02:41:40Z. Confirm one arrives tagged with the release (see
@@ -78,7 +73,7 @@ for `julian.krmznkr.com`. Design details live in [`security.md`](security.md).
 ## Verify after any change
 
 - [ ] `bun run typecheck && bun run test:run && bun run build` pass locally.
-- [ ] CI and Preview workflows are green on the PR; Deploy stable is green
+- [ ] CI is green on the PR; Deploy stable is green
       after the release PR merges.
 - [ ] Production smoke tests still pass (see "Verifying protections" in
       [`security.md`](security.md)): bots → 403, browser → 200, headers present,

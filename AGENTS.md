@@ -97,8 +97,8 @@ Say which checks you ran and which you left to CI.
 
 1. **Deploying by hand.** Never run `wrangler deploy`, `wrangler versions
    deploy`, `wrangler secret put`, `alchemy deploy` or `scripts/deploy-web.sh`.
-   Releases go through CI: previews per PR, nightly from `main`, stable from a
-   release tag with a 10% canary.
+   Releases go through CI: nightly from `main`, stable from a release tag with a
+   10% canary.
 2. **Editing generated or release-owned files.** `apps/edge/wrangler.jsonc` is
    generated from `infra/src/config.ts`. `CHANGELOG.md`, the root `version` and
    `.release-please-manifest.json` belong to release-please.

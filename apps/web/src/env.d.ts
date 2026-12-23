@@ -9,5 +9,5 @@ interface ImportMeta {
 }
 
 declare const __APP_VERSION__: string;
-declare const __APP_CHANNEL__: "stable" | "nightly" | "preview" | "dev";
+declare const __APP_CHANNEL__: "stable" | "nightly" | "dev";
 declare const __APP_COMMIT__: string;

@@ -25,7 +25,7 @@ Julian is a portfolio showcase linked from a resume/GitHub. It should be:
 | Active account (hosts Julian) | `93527c9983d1c08638cb9c1de99f0450` (`krmznkr@gmail.com`, Google SSO)      |
 | Active zone                   | `krmznkr.com` — `08ca23de1d0f3b5923e975f0ece74251`, **Free Website** plan |
 | Custom domain                 | `julian.krmznkr.com` (`workers_dev: false`, so no `*.workers.dev` URL)    |
-| Deploy target in CI           | `deploy-stable.yml` / `nightly.yml` / `preview.yml` → account `93527…`    |
+| Deploy target in CI           | `deploy-stable.yml` / `nightly.yml` → account `93527…`                    |
 
 > A separate personal account (`c57b…`) holds an old `status: moved` copy of the
 > `krmznkr.com` zone plus unrelated projects. That copy is inert. Any dashboard
@@ -108,8 +108,8 @@ the client secret stays server-side. `checkRequest()` enforces:
 - `Origin` header must pass `isAllowedOrigin(origin, channel)`, else `403`:
   `https://julian.krmznkr.com` and `https://julian-nightly.krmznkr.com`, plus the
   `localhost`/`127.0.0.1` dev servers (Vite on 3000 or 5173, `wrangler dev` on 8787) only when
-  `APP_CHANNEL` is `dev` (local `wrangler dev`), and PR preview origins only when
-  it is `preview`. Stable, nightly and preview deploys never accept a local origin.
+  `APP_CHANNEL` is `dev` (local `wrangler dev`). Stable and nightly deploys never accept a
+  local origin.
 - The origin lock is **not authentication**: it stops cross-site pages in a
   browser, but any non-browser client can forge `Origin`. The rate limit and
   Google's own checks (PKCE, refresh-token validity) are what bound abuse.
@@ -117,36 +117,6 @@ the client secret stays server-side. `checkRequest()` enforces:
 
 **If you add a new deployed or dev origin,** add it to `DEPLOYED_ORIGINS` or
 `LOCAL_ORIGINS` in `apps/edge/src/oauth.ts`.
-
-### Sign-in on PR previews
-
-PR previews are Version URLs of the production Worker at
-`https://pr-<N>-julian.julian-93527c9983d1.workers.dev`. Google needs every
-redirect URI registered in advance and has no wildcards, so previews borrow
-production's (`packages/security/src/preview-origin.ts`):
-
-1. On a preview origin, the app sends `redirect_uri=https://julian.krmznkr.com/auth/callback`
-   and puts its own origin in the OAuth `state`. The PKCE verifier stays in the
-   preview's storage.
-2. Google returns to production's `/auth/callback`. The Worker `302`s it, query
-   intact and `no-store`, to `<state>/auth/callback`, but only when `state`
-   matches the preview pattern exactly (`https`, `pr-<1–6 digits>-julian`, this
-   account's workers.dev subdomain) and is not the current origin.
-3. The preview exchanges the code through its own `/api/oauth/token` with the
-   same production `redirect_uri`. Its origin lock accepts preview origins only
-   when `APP_CHANNEL` is `preview`.
-
-A relayed code is useless without the verifier, which only the preview that
-started sign-in holds, and only this Cloudflare account can publish to that
-workers.dev subdomain. Previews run the PR's code against your real Google
-account once you sign in, including Dependabot PRs; sign in only on previews
-you trust.
-
-A preview is a version of the production Worker, so its code runs with the
-production client secret. When a PR closes, `preview.yml` points its alias at a
-build of `main` on the `closed` channel, which answers `410` to every request,
-so a closed branch's code stops running. Previews of PRs that closed before
-this existed are retired by running the workflow by hand with the PR number.
 
 ### 4. Security headers — `packages/security/src/index.ts`
 
@@ -233,7 +203,7 @@ bun run --cwd apps/edge wrangler secret put GOOGLE_CLIENT_SECRET
 ## Deploying
 
 Production ships from release tags, not from pushes to `main`; see
-[`releasing.md`](releasing.md) for the preview, nightly and stable channels.
+[`releasing.md`](releasing.md) for the nightly and stable channels.
 Each one builds through `.github/actions/build-web`, which verifies no secret
 leaked into `dist/` before Wrangler runs against account `93527…`.
 

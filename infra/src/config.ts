@@ -48,8 +48,6 @@ interface WorkerConfig {
   readonly domain: string;
   /** Default APP_CHANNEL; each deploy overrides the APP_* vars. */
   readonly channel: "dev" | "nightly";
-  /** Version preview URLs back the PR previews (stable only). */
-  readonly previewUrls: boolean;
 }
 
 export const WORKERS: Readonly<Record<Channel, WorkerConfig>> = {
@@ -57,12 +55,10 @@ export const WORKERS: Readonly<Record<Channel, WorkerConfig>> = {
     name: "julian",
     domain: `julian.${ZONE_NAME}`,
     channel: "dev",
-    previewUrls: true,
   },
   nightly: {
     name: "julian-nightly",
     domain: `julian-nightly.${ZONE_NAME}`,
     channel: "nightly",
-    previewUrls: false,
   },
 };

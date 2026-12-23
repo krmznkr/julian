@@ -16,13 +16,6 @@ export class SiteRateLimited extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SiteRateLimited", {}) {}
 
-// A PR preview whose PR has closed. CI points its alias at a build of main
-// with the `closed` channel, so the branch's code stops running.
-export class PreviewClosed extends Schema.TaggedError<
-  PreviewClosed,
-  { readonly brand: unique symbol }
->()("PreviewClosed", {}) {}
-
 // JSON rejections for the OAuth proxy, in Google's `error` / `error_description` shape.
 class OAuthRejected extends Schema.TaggedError<OAuthRejected, { readonly brand: unique symbol }>()(
   "OAuthRejected",
@@ -33,7 +26,7 @@ class OAuthRejected extends Schema.TaggedError<OAuthRejected, { readonly brand: 
   },
 ) {}
 
-export type EdgeError = BlockedClient | SiteRateLimited | PreviewClosed | OAuthRejected;
+export type EdgeError = BlockedClient | SiteRateLimited | OAuthRejected;
 
 export const rejectOAuth = (status: number, error: string, description?: string) =>
   new OAuthRejected({ status, error, description });
